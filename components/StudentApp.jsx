@@ -40,39 +40,39 @@ export default function StudentApp({ me }) {
   }, [rows]);
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-10">
-      <div className="bg-yellow-400 px-5 pb-6 pt-6">
-        <div className="mx-auto flex max-w-md items-start justify-between">
+    <div className="mx-auto max-w-md pb-10">
+      <div className="rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)] px-6 pb-8 pt-6">
+        <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">
+            <h2 className="text-2xl font-bold text-slate-900">
               {me.name || me.student_code || `${me.student_no}번`}
-            </h1>
-            <p className="mt-0.5 text-sm text-slate-800">
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-500">
               {me.classes?.name} {me.student_no}번
             </p>
           </div>
           <button
             onClick={() => supabase.auth.signOut()}
-            className="flex items-center gap-1 text-sm text-slate-700"
+            className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
           >
             <LogOut size={14} /> 나가기
           </button>
         </div>
       </div>
 
-      <div className="mx-auto max-w-md px-5">
+      <div className="px-4">
         <button
           onClick={() => setScanning(true)}
-          className="-mt-4 flex w-full items-center gap-4 rounded-xl bg-slate-800 px-6 py-6 text-left shadow-lg active:bg-slate-700"
+          className="-mt-4 flex w-full items-center gap-4 rounded-2xl bg-indigo-500 px-6 py-6 text-left shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-600 active:bg-indigo-700"
         >
-          <QrCode size={40} className="text-yellow-400" />
+          <QrCode size={40} className="text-white" />
           <span className="flex-1">
             <span className="block text-lg font-bold text-white">출석 체크</span>
-            <span className="block text-sm text-slate-300">
+            <span className="block text-sm text-indigo-100">
               교실 화면의 QR 을 찍으세요
             </span>
           </span>
-          <ChevronRight size={22} className="text-slate-500" />
+          <ChevronRight size={22} className="text-indigo-200" />
         </button>
 
         {error && (

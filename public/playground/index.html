@@ -1,0 +1,1355 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>코딩 실습 — Python · C</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --yellow: #facc15;
+    --red: #dc2626;
+    --amber: #b45309;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+  }
+  .wrap {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .head h1 {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0 0 4px;
+  }
+  .head p {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0;
+    line-height: 1.5;
+  }
+  .lang-switch {
+    display: inline-flex;
+    background: #e2e8f0;
+    border-radius: 8px;
+    padding: 3px;
+  }
+  .lang-switch button {
+    background: transparent;
+    color: #475569;
+    padding: 6px 16px;
+    font-weight: 600;
+  }
+  .lang-switch button.on {
+    background: #fff;
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  }
+  .lang-switch button:disabled { cursor: default; }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.08);
+    overflow: hidden;
+  }
+  .filebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .filebar .name {
+    font-family: var(--mono);
+    color: #334155;
+  }
+  .editor {
+    display: flex;
+    height: 300px;
+    min-height: 140px;
+    resize: vertical;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+  .gutter {
+    flex: none;
+    min-width: 44px;
+    padding: 16px 8px 16px 0;
+    background: #f8fafc;
+    border-right: 1px solid var(--border);
+    color: #94a3b8;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 20px;
+    text-align: right;
+    overflow: hidden;
+    user-select: none;
+    white-space: pre;
+  }
+  .gutter .err {
+    color: var(--red);
+    font-weight: 700;
+  }
+  textarea#code {
+    flex: 1;
+    height: 100%;
+    resize: none;
+    border: none;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 20px;
+    outline: none;
+    color: var(--text);
+    white-space: pre;
+    overflow: auto;
+    tab-size: 4;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    background: #f8fafc;
+    padding: 10px 16px;
+  }
+  .toolbar .spacer { flex: 1; }
+  .toolbar label {
+    font-size: 12px;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  select {
+    font-family: inherit;
+    font-size: 12px;
+    color: #334155;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    padding: 5px 8px;
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    border-radius: 6px;
+    font-family: inherit;
+  }
+  #run {
+    background: var(--yellow);
+    color: #1e293b;
+    font-weight: 600;
+    padding: 7px 16px;
+  }
+  #run:disabled {
+    background: #e2e8f0;
+    color: #94a3b8;
+    cursor: default;
+  }
+  .ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: #475569;
+    padding: 7px 12px;
+  }
+  .ghost:disabled { color: #cbd5e1; cursor: default; }
+  .stdin-box {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px 12px;
+  }
+  .stdin-box p {
+    margin: 0 0 6px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  textarea#stdin {
+    width: 100%;
+    height: 64px;
+    resize: vertical;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    color: var(--text);
+  }
+  pre#output {
+    min-height: 96px;
+    max-height: 420px;
+    overflow: auto;
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: #1e293b;
+  }
+  pre#output .err { color: var(--red); }
+  pre#output .warn { color: var(--amber); }
+  pre#output .info { color: #94a3b8; }
+  pre#output .in { color: #2563eb; }
+  pre#output.waiting { background: #fffef5; cursor: text; }
+  .console-in {
+    outline: none;
+    color: #2563eb;
+    caret-color: #2563eb;
+    white-space: pre-wrap;
+    padding-right: 1ch;
+  }
+  .console-hint {
+    border-top: 1px dashed var(--border);
+    background: #fffef5;
+    padding: 6px 16px;
+    font-size: 11px;
+    color: var(--amber);
+  }
+  #run.stop {
+    background: #fee2e2;
+    color: #b91c1c;
+    cursor: pointer;
+  }
+  .canvas-box {
+    border-top: 1px solid var(--border);
+    background: #f8fafc;
+    padding: 12px;
+  }
+  .canvas-box p {
+    margin: 0 0 8px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  canvas#turtle-canvas {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+  }
+  .spin {
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    border: 2px solid rgba(0,0,0,.25);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  [hidden] { display: none !important; }
+  /* 홈페이지 안에 끼워 넣을 때(?embed) — 제목은 홈페이지가 보여 주므로 숨깁니다. */
+  body.embed { background: transparent; }
+  body.embed .wrap { max-width: none; padding: 0 0 4px; }
+  body.embed .head h1 { display: none; }
+  body.embed .card { border-radius: 20px; box-shadow: 0 4px 20px rgba(15,23,42,.08); }
+  body.embed #run:not(:disabled):not(.stop) { background: #6366f1; color: #fff; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>코딩 실습</h1>
+        <p>브라우저 안에서만 실행됩니다. 서버로는 아무것도 보내지 않습니다.<br/><span id="lang-note"></span></p>
+      </div>
+      <div class="lang-switch" role="tablist">
+        <button data-lang="python" role="tab">Python</button>
+        <button data-lang="c" role="tab">C</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="filebar">
+        <span class="name" id="file-name">main.py</span>
+        <span id="file-hint">Ctrl+Enter 실행 · Tab 들여쓰기</span>
+      </div>
+
+      <div class="editor" id="editor">
+        <div class="gutter" id="gutter">1</div>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      </div>
+
+      <div class="toolbar">
+        <button id="run"><span id="run-label">준비 중…</span></button>
+        <button id="clear" class="ghost">결과 지우기</button>
+        <button id="sample" class="ghost">예제 코드</button>
+        <span class="spacer"></span>
+        <label>입력 방식
+          <select id="stdin-mode">
+            <option value="interactive">결과 창에 직접 입력</option>
+            <option value="text">미리 입력</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="stdin-box" id="stdin-box" hidden>
+        <p>표준 입력 (stdin) — 한 줄에 하나씩, 프로그램이 읽는 순서대로 적어주세요.</p>
+        <textarea id="stdin" spellcheck="false" placeholder="예) 3 5"></textarea>
+      </div>
+
+      <pre id="output"></pre>
+      <div class="console-hint" id="console-hint" hidden>입력을 기다리는 중 — 위 결과 창에 입력하고 Enter · Ctrl+D 는 입력 끝</div>
+
+      <div class="canvas-box" id="canvas-box">
+        <p>그래픽 출력 (turtle)</p>
+        <canvas id="turtle-canvas" width="460" height="320"></canvas>
+      </div>
+    </div>
+  </div>
+
+<script>
+// 홈페이지 안(iframe)에서 열릴 때는 제목·배경을 홈페이지에 맞춥니다.
+if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");
+
+const PYODIDE_VERSION = "0.29.5";
+// JSPI: WebAssembly 프로그램이 입력을 기다리는 동안 잠시 멈췄다가 이어서 실행하게 해 주는 기능입니다.
+// 이게 있으면 GDB online 처럼 결과 창에 바로 입력할 수 있고, 없으면(오래된 브라우저) 입력창이 뜹니다.
+const JSPI = typeof WebAssembly.Suspending === "function" && typeof WebAssembly.promising === "function";
+const INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
+// C 는 진짜 Clang 컴파일러(WebAssembly 판)로 브라우저 안에서 컴파일합니다. 처음 한 번 약 18MB 를 내려받습니다.
+const CLANG_URL = "https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20542-10/gen/bundle.js";
+
+const LANGS = {
+  python: {
+    file: "main.py",
+    note: "input() 과 turtle 그래픽도 지원합니다.",
+    loadingMsg: "파이썬 실행 환경을 내려받는 중입니다 (처음 한 번은 시간이 걸려요)…",
+    sample: `print("안녕하세요!")
+
+for i in range(5):
+    print(i, i * i)
+`,
+  },
+  c: {
+    file: "main.c",
+    note: "Clang 컴파일러로 컴파일해 실행합니다. scanf() 등 표준 C 라이브러리를 지원합니다.",
+    loadingMsg: "C 컴파일러를 내려받는 중입니다 (처음 한 번은 시간이 걸려요)…",
+    sample: `#include <stdio.h>
+
+int main(void) {
+    printf("안녕하세요!\\n");
+
+    for (int i = 0; i < 5; i++) {
+        printf("%d %d\\n", i, i * i);
+    }
+    return 0;
+}
+`,
+  },
+};
+
+// turtle 모듈은 Tkinter가 필요해서 브라우저에서 그대로 못 씁니다.
+// <canvas> 위에 그리는 대체 구현을 만들어 sys.modules 에 끼워 넣습니다.
+// 수업에서 흔히 쓰는 명령(forward/right/pencolor/circle/begin_fill 등)을 지원합니다.
+const TURTLE_SHIM = `
+import sys as _sys, types as _types, math as _math
+from js import document as _document
+
+def _install_turtle():
+    _canvas = _document.getElementById("turtle-canvas")
+    _ctx = _canvas.getContext("2d")
+    _W, _H = _canvas.width, _canvas.height
+    _ctx.clearRect(0, 0, _W, _H)
+    _ctx.lineCap = "round"
+
+    def _screen_xy(x, y):
+        return (_W / 2 + x, _H / 2 - y)
+
+    def _color_str(args):
+        if len(args) == 1:
+            v = args[0]
+            if isinstance(v, (tuple, list)):
+                return _rgb(*v)
+            return str(v)
+        return _rgb(*args)
+
+    def _rgb(r, g, b):
+        if isinstance(r, float) and r <= 1 and isinstance(g, float) and isinstance(b, float):
+            r, g, b = r * 255, g * 255, b * 255
+        return f"rgb({int(r)},{int(g)},{int(b)})"
+
+    class Turtle:
+        def __init__(self):
+            self._x = 0.0
+            self._y = 0.0
+            self._heading = 0.0
+            self._down = True
+            self._pencolor = "black"
+            self._fillcolor = "black"
+            self._width = 1
+            self._visible = True
+            self._filling = False
+            self._fillpts = []
+
+        def forward(self, dist):
+            rad = _math.radians(self._heading)
+            self._line_to(self._x + dist * _math.cos(rad), self._y + dist * _math.sin(rad))
+        fd = forward
+        def backward(self, dist):
+            self.forward(-dist)
+        bk = backward
+        back = backward
+
+        def right(self, angle):
+            self._heading -= angle
+        rt = right
+        def left(self, angle):
+            self._heading += angle
+        lt = left
+
+        def goto(self, x, y=None):
+            if y is None:
+                x, y = x[0], x[1]
+            self._line_to(x, y)
+        setpos = goto
+        setposition = goto
+        def setx(self, x):
+            self.goto(x, self._y)
+        def sety(self, y):
+            self.goto(self._x, y)
+        def home(self):
+            self.goto(0, 0)
+            self._heading = 0.0
+
+        def setheading(self, angle):
+            self._heading = angle
+        seth = setheading
+        def heading(self):
+            return self._heading
+        def position(self):
+            return (self._x, self._y)
+        pos = position
+        def xcor(self):
+            return self._x
+        def ycor(self):
+            return self._y
+        def distance(self, x, y=None):
+            if y is None:
+                x, y = x[0], x[1]
+            return _math.hypot(x - self._x, y - self._y)
+
+        def _line_to(self, nx, ny):
+            if self._down:
+                sx, sy = _screen_xy(self._x, self._y)
+                ex, ey = _screen_xy(nx, ny)
+                _ctx.strokeStyle = self._pencolor
+                _ctx.lineWidth = self._width
+                _ctx.beginPath()
+                _ctx.moveTo(sx, sy)
+                _ctx.lineTo(ex, ey)
+                _ctx.stroke()
+            if self._filling:
+                self._fillpts.append((nx, ny))
+            self._x, self._y = nx, ny
+
+        def penup(self):
+            self._down = False
+        up = penup
+        pu = penup
+        def pendown(self):
+            self._down = True
+        down = pendown
+        pd = pendown
+        def isdown(self):
+            return self._down
+
+        def pensize(self, w=None):
+            if w is None:
+                return self._width
+            self._width = w
+        width = pensize
+
+        def pencolor(self, *args):
+            if not args:
+                return self._pencolor
+            self._pencolor = _color_str(args)
+        def fillcolor(self, *args):
+            if not args:
+                return self._fillcolor
+            self._fillcolor = _color_str(args)
+        def color(self, *args):
+            if not args:
+                return (self._pencolor, self._fillcolor)
+            if len(args) == 1:
+                c = _color_str((args[0],))
+                self._pencolor = c
+                self._fillcolor = c
+            else:
+                self._pencolor = _color_str((args[0],))
+                self._fillcolor = _color_str((args[1],))
+
+        def begin_fill(self):
+            self._filling = True
+            self._fillpts = [(self._x, self._y)]
+        def end_fill(self):
+            if self._filling and len(self._fillpts) > 2:
+                sx, sy = _screen_xy(*self._fillpts[0])
+                _ctx.beginPath()
+                _ctx.moveTo(sx, sy)
+                for px, py in self._fillpts[1:]:
+                    ex, ey = _screen_xy(px, py)
+                    _ctx.lineTo(ex, ey)
+                _ctx.closePath()
+                _ctx.fillStyle = self._fillcolor
+                _ctx.fill()
+            self._filling = False
+            self._fillpts = []
+
+        def circle(self, radius, extent=360, steps=None):
+            steps = steps or max(int(abs(extent) / 5), 8)
+            step_len = 2 * _math.pi * abs(radius) * (extent / 360) / steps
+            sign = 1 if radius >= 0 else -1
+            angle_step = (extent / steps) * sign
+            for _ in range(steps):
+                self.forward(step_len)
+                self.left(angle_step)
+
+        def dot(self, size=None, *color):
+            size = size or max(self._width + 4, 6)
+            c = _color_str(color) if color else self._pencolor
+            sx, sy = _screen_xy(self._x, self._y)
+            _ctx.beginPath()
+            _ctx.arc(sx, sy, size / 2, 0, 2 * _math.pi)
+            _ctx.fillStyle = c
+            _ctx.fill()
+
+        def write(self, text, move=False, align="left", font=("Arial", 12, "normal")):
+            sx, sy = _screen_xy(self._x, self._y)
+            size = font[1] if len(font) > 1 else 12
+            fam = font[0] if font else "Arial"
+            _ctx.fillStyle = self._pencolor
+            _ctx.font = f"{size}px {fam}"
+            _ctx.textAlign = align if align in ("left", "center", "right") else "left"
+            _ctx.fillText(str(text), sx, sy)
+
+        def clear(self):
+            _ctx.clearRect(0, 0, _W, _H)
+        def reset(self):
+            self.clear()
+            self._x = self._y = 0.0
+            self._heading = 0.0
+            self._down = True
+
+        def hideturtle(self):
+            self._visible = False
+        ht = hideturtle
+        def showturtle(self):
+            self._visible = True
+        st = showturtle
+        def isvisible(self):
+            return self._visible
+        def speed(self, *a, **k):
+            pass
+        def shape(self, *a, **k):
+            pass
+
+    class Screen:
+        def bgcolor(self, *args):
+            _canvas.style.background = _color_str(args) if args else ""
+        def title(self, *a, **k):
+            pass
+        def setup(self, *a, **k):
+            pass
+        def screensize(self, *a, **k):
+            pass
+        def exitonclick(self, *a, **k):
+            pass
+        def mainloop(self, *a, **k):
+            pass
+        def clear(self):
+            _ctx.clearRect(0, 0, _W, _H)
+        def colormode(self, *a, **k):
+            pass
+        def tracer(self, *a, **k):
+            pass
+        def update(self, *a, **k):
+            pass
+
+    mod = _types.ModuleType("turtle")
+    mod.Turtle = Turtle
+    mod.Screen = Screen
+
+    _default = {"t": None, "s": None}
+    def _pen():
+        if _default["t"] is None:
+            _default["t"] = Turtle()
+        return _default["t"]
+    def _screen():
+        if _default["s"] is None:
+            _default["s"] = Screen()
+        return _default["s"]
+
+    _pen_methods = [
+        "forward", "fd", "backward", "bk", "back", "right", "rt", "left", "lt",
+        "goto", "setpos", "setposition", "setx", "sety", "home", "setheading", "seth",
+        "heading", "position", "pos", "xcor", "ycor", "distance", "penup", "up", "pu",
+        "pendown", "down", "pd", "isdown", "pensize", "width", "pencolor", "fillcolor",
+        "color", "begin_fill", "end_fill", "circle", "dot", "write", "clear", "reset",
+        "hideturtle", "ht", "showturtle", "st", "isvisible", "speed", "shape",
+    ]
+    def _bind(name):
+        def _f(*a, **k):
+            return getattr(_pen(), name)(*a, **k)
+        return _f
+    for _name in _pen_methods:
+        setattr(mod, _name, _bind(_name))
+
+    mod.bgcolor = lambda *a, **k: _screen().bgcolor(*a, **k)
+    mod.title = lambda *a, **k: _screen().title(*a, **k)
+    mod.setup = lambda *a, **k: _screen().setup(*a, **k)
+    mod.screensize = lambda *a, **k: _screen().screensize(*a, **k)
+    mod.exitonclick = lambda *a, **k: _screen().exitonclick(*a, **k)
+    mod.mainloop = lambda *a, **k: _screen().mainloop(*a, **k)
+    mod.done = lambda *a, **k: _screen().mainloop(*a, **k)
+    mod.colormode = lambda *a, **k: _screen().colormode(*a, **k)
+    mod.tracer = lambda *a, **k: _screen().tracer(*a, **k)
+    mod.update = lambda *a, **k: _screen().update(*a, **k)
+
+    _sys.modules["turtle"] = mod
+
+_install_turtle()
+`;
+
+const codeEl = document.getElementById("code");
+const gutterEl = document.getElementById("gutter");
+const outputEl = document.getElementById("output");
+const runBtn = document.getElementById("run");
+const clearBtn = document.getElementById("clear");
+const sampleBtn = document.getElementById("sample");
+const canvas = document.getElementById("turtle-canvas");
+const canvasBox = document.getElementById("canvas-box");
+const stdinModeEl = document.getElementById("stdin-mode");
+const stdinBox = document.getElementById("stdin-box");
+const stdinEl = document.getElementById("stdin");
+const langBtns = document.querySelectorAll(".lang-switch button");
+
+// ---------- 저장 (같은 브라우저에서 다시 열면 이어서 쓸 수 있게) ----------
+// 무한 반복으로 탭이 멈춰도 코드가 남도록 실행 직전에도 저장합니다.
+function load(key, fallback) {
+  try {
+    const v = localStorage.getItem("codelab." + key);
+    return v === null ? fallback : v;
+  } catch {
+    return fallback;
+  }
+}
+function save(key, value) {
+  try { localStorage.setItem("codelab." + key, value); } catch {}
+}
+
+let lang = load("lang", "python") === "c" ? "c" : "python";
+const codes = {
+  python: load("code.python", LANGS.python.sample),
+  c: load("code.c", LANGS.c.sample),
+};
+const outputs = { python: [], c: [] };
+const state = {
+  python: { status: "idle", progress: "" }, // idle | loading | ready | running | failed
+  c: { status: "idle", progress: "" },
+};
+
+stdinModeEl.value = load("stdinMode", "interactive");
+stdinEl.value = load("stdin", "");
+
+// ---------- 출력 ----------
+// 출력은 [종류, 글자] 조각으로 모아 두었다가 한꺼번에 그립니다.
+// 끝없이 출력하는 프로그램 때문에 화면이 무거워지지 않게, 최근 출력만 남깁니다.
+const OUTPUT_LIMIT = 200000;
+const outputSizes = { python: 0, c: 0 };
+const TRIMMED_NOTE = "(출력이 너무 길어 앞부분은 생략했습니다)\n";
+function out(kind, text, which = lang) {
+  const segs = outputs[which];
+  const last = segs[segs.length - 1];
+  if (last && last[0] === kind) last[1] += text;
+  else segs.push([kind, text]);
+  outputSizes[which] += text.length;
+  if (outputSizes[which] > OUTPUT_LIMIT * 1.5) {
+    if (segs[0][1] === TRIMMED_NOTE) segs.shift();
+    let drop = outputSizes[which] - OUTPUT_LIMIT;
+    while (segs.length > 1 && segs[0][1].length <= drop) drop -= segs.shift()[1].length;
+    segs[0][1] = segs[0][1].slice(Math.max(drop, 0));
+    segs.unshift(["info", TRIMMED_NOTE]);
+    outputSizes[which] = segs.reduce((n, s) => n + s[1].length, 0);
+  }
+  if (which === lang) scheduleRender();
+}
+// 반복문에서 한 줄씩 출력해도 느려지지 않게, 모아 두었다가 한 번만 그립니다.
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  setTimeout(() => {
+    renderQueued = false;
+    renderOutput();
+  });
+}
+function clearOutput(which = lang) {
+  outputs[which] = [];
+  outputSizes[which] = 0;
+  if (which === lang) renderOutput();
+}
+function renderOutput() {
+  outputEl.textContent = "";
+  for (const [kind, text] of outputs[lang]) {
+    if (kind === "out") {
+      outputEl.appendChild(document.createTextNode(text));
+    } else {
+      const span = document.createElement("span");
+      span.className = kind;
+      span.textContent = text;
+      outputEl.appendChild(span);
+    }
+  }
+  const waiting = inputWaiter !== null && inputWaiter.which === lang;
+  outputEl.classList.toggle("waiting", waiting);
+  document.getElementById("console-hint").hidden = !waiting;
+  if (waiting) {
+    outputEl.appendChild(consoleIn);
+    focusConsole();
+  }
+  outputEl.scrollTop = outputEl.scrollHeight;
+}
+function lastOutputLine(which) {
+  const all = outputs[which].map((s) => s[1]).join("");
+  const line = all.split("\n").pop();
+  return line.length > 80 ? line.slice(-80) : line;
+}
+
+// ---------- 표준 입력 ----------
+// "결과 창에 직접 입력": 프로그램이 입력을 기다리면 결과 창 끝에 커서가 생기고, Enter 로 보냅니다.
+//   (JSPI 가 없는 브라우저에서는 대신 입력창이 뜹니다. 취소 = 입력 끝(EOF))
+// "미리 입력": 아래 칸에 적어 둔 내용을 차례대로 읽습니다.
+class StopError extends Error {
+  constructor() { super("사용자가 중지함"); }
+}
+let stopRequested = false;
+let inputWaiter = null; // 입력을 기다리는 중이면 { resolve, reject, which }
+const queuedLines = []; // 여러 줄을 한꺼번에 붙여 넣으면 남은 줄은 다음 입력으로 씁니다.
+
+const consoleIn = document.createElement("span");
+consoleIn.className = "console-in";
+consoleIn.contentEditable = "plaintext-only";
+consoleIn.spellcheck = false;
+
+function focusConsole() {
+  consoleIn.focus();
+  const range = document.createRange();
+  range.selectNodeContents(consoleIn);
+  range.collapse(false);
+  const sel = getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function readConsoleLine(which) {
+  if (stopRequested) return Promise.reject(new StopError());
+  if (queuedLines.length) {
+    const line = queuedLines.shift();
+    out("in", line + "\n", which);
+    return Promise.resolve(line);
+  }
+  return new Promise((resolve, reject) => {
+    inputWaiter = { resolve, reject, which };
+    consoleIn.textContent = "";
+    renderOutput();
+  });
+}
+
+function submitConsole(eof) {
+  if (!inputWaiter) return;
+  const { resolve, which } = inputWaiter;
+  inputWaiter = null;
+  const lines = consoleIn.textContent.replace(/\r/g, "").split("\n");
+  consoleIn.textContent = "";
+  consoleIn.remove();
+  if (eof && lines.join("") === "") {
+    out("info", "^D\n", which);
+    renderOutput();
+    resolve(null);
+    return;
+  }
+  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+  const first = lines.shift();
+  queuedLines.push(...lines);
+  out("in", first + "\n", which);
+  renderOutput();
+  resolve(first);
+}
+
+consoleIn.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    // 한글 조합 중에 Enter 를 누르면 글자가 확정된 다음에 보냅니다.
+    if (e.isComposing) setTimeout(() => submitConsole(false), 0);
+    else submitConsole(false);
+  } else if ((e.ctrlKey || e.metaKey) && (e.key === "d" || e.key === "D")) {
+    e.preventDefault();
+    submitConsole(true);
+  }
+});
+outputEl.addEventListener("mouseup", () => {
+  if (inputWaiter && getSelection().isCollapsed) focusConsole();
+});
+
+function stopRun() {
+  stopRequested = true;
+  if (inputWaiter) {
+    const { reject } = inputWaiter;
+    inputWaiter = null;
+    consoleIn.remove();
+    renderOutput();
+    reject(new StopError());
+  }
+}
+
+function makeStdin(which) {
+  if (stdinModeEl.value === "text") {
+    let lines = stdinEl.value.split("\n");
+    if (lines[lines.length - 1] === "") lines.pop();
+    return () => {
+      if (!lines.length) return null;
+      const line = lines.shift();
+      out("in", line + "\n", which);
+      return line;
+    };
+  }
+  if (JSPI) return () => readConsoleLine(which);
+  return makePromptStdin(which);
+}
+
+function makePromptStdin(which) {
+  return () => {
+    let value;
+    try {
+      const last = lastOutputLine(which);
+      value = window.prompt(last ? `입력하세요\n\n${last}` : "입력하세요");
+    } catch {
+      out("err", "\n[이 브라우저(카카오톡 인앱 등)는 입력창을 지원하지 않습니다. Chrome/Edge에서 열거나 '미리 입력'을 사용하세요.]\n", which);
+      return null;
+    }
+    if (value === null) return null;
+    out("in", value + "\n", which);
+    return value;
+  };
+}
+
+// ---------- Python (Pyodide) ----------
+let pyodide = null;
+
+function loadExternalScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("스크립트를 불러오지 못했습니다: " + src));
+    document.head.appendChild(script);
+  });
+}
+
+let pyStdin = null;
+async function loadPython() {
+  state.python.status = "loading";
+  render();
+  try {
+    await loadExternalScript(`https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/pyodide.js`);
+    pyodide = await window.loadPyodide({ indexURL: INDEX_URL });
+    // 줄 단위로 모으지 않고 바로 내보내야 input("수: ") 의 안내 문구가 입력보다 먼저 보입니다.
+    const stream = (kind) => {
+      const dec = new TextDecoder();
+      return { write: (buf) => { out(kind, dec.decode(buf, { stream: true }), "python"); return buf.length; } };
+    };
+    pyodide.setStdout(stream("out"));
+    pyodide.setStderr(stream("err"));
+    pyodide.setStdin({ stdin: () => (pyStdin ? pyStdin() : null) });
+    state.python.status = "ready";
+    clearOutput("python");
+  } catch (e) {
+    clearOutput("python");
+    out("err", "파이썬 실행 환경을 불러오지 못했습니다: " + e.message, "python");
+    state.python.status = "failed";
+  }
+  render();
+}
+
+// 결과 창 입력을 쓸 때는 input() 을 "입력이 올 때까지 잠시 멈추는" 버전으로 바꿔 끼웁니다.
+// 중지 버튼을 누르면 KeyboardInterrupt 가 나서 except Exception 으로도 잡히지 않고 끝납니다.
+const INPUT_SHIM = `
+import builtins as _b, sys as _sys, pyodide.ffi as _ffi, js as _js
+if not hasattr(_b, "_codelab_input"):
+    _b._codelab_input = _b.input
+def _console_input(prompt=""):
+    _sys.stdout.write(str(prompt))
+    _sys.stdout.flush()
+    try:
+        line = _ffi.run_sync(_js.codelabReadLine())
+    except BaseException:
+        raise KeyboardInterrupt from None
+    if not isinstance(line, str):
+        raise EOFError("EOF when reading a line")
+    return line
+_b.input = _console_input if _js.codelabConsole else _b._codelab_input
+`;
+
+async function runPython() {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  canvas.style.removeProperty("background");
+  const stdin = makeStdin("python");
+  const consoleMode = JSPI && stdinModeEl.value !== "text";
+  globalThis.codelabConsole = consoleMode;
+  globalThis.codelabReadLine = stdin;
+  // sys.stdin 을 직접 읽는 코드는 입력창(또는 미리 입력)으로 받습니다.
+  pyStdin = consoleMode ? makePromptStdin("python") : stdin;
+  try {
+    await pyodide.runPythonAsync(INPUT_SHIM);
+    // 매 실행마다 turtle 을 새로 깔아서 이전 실행의 위치/색 상태가 안 남게 합니다.
+    await pyodide.runPythonAsync(TURTLE_SHIM);
+    await pyodide.runPythonAsync(codeEl.value);
+  } catch (e) {
+    if (stopRequested) out("info", "\n…중지되었습니다\n", "python");
+    else out("err", String(e), "python");
+  } finally {
+    pyStdin = null;
+  }
+}
+
+// ---------- C (Clang → WebAssembly) ----------
+let clang = null;
+
+async function loadC() {
+  state.c.status = "loading";
+  state.c.progress = "";
+  render();
+  try {
+    clang = await import(CLANG_URL);
+    // 인자 없이 부르면 컴파일러 파일만 미리 내려받습니다.
+    await clang.runClang(null, {}, {
+      fetchProgress: ({ totalLength, doneLength }) => {
+        const pct = Math.min(100, Math.floor((100 * doneLength) / totalLength));
+        if (state.c.progress !== pct + "%") {
+          state.c.progress = pct + "%";
+          render();
+        }
+      },
+    });
+    state.c.status = "ready";
+    clearOutput("c");
+  } catch (e) {
+    clearOutput("c");
+    out("err", "C 컴파일러를 불러오지 못했습니다: " + (e && e.message ? e.message : e), "c");
+    state.c.status = "failed";
+  }
+  render();
+}
+
+// printf 다음에 scanf 가 와도 안내 문구가 먼저 보이도록 stdout 버퍼링을 끕니다.
+const C_SETUP = `#include <stdio.h>
+__attribute__((constructor)) static void __codelab_setup(void) { setvbuf(stdout, 0, _IONBF, 0); }
+`;
+
+function showDiagnostics(text) {
+  for (const line of text.split(/(?<=\n)/)) {
+    if (/\berror:|fatal error:/.test(line)) out("err", line, "c");
+    else if (/\bwarning:/.test(line)) out("warn", line, "c");
+    else out("out", line, "c");
+  }
+}
+
+async function runC() {
+  const source = codeEl.value;
+  let diag = "";
+  const dec = new TextDecoder();
+  const collect = (bytes) => { if (bytes) diag += dec.decode(bytes, { stream: true }); };
+  let files;
+  try {
+    files = await clang.runClang(
+      ["clang", "-fno-color-diagnostics", "-Wl,-z,stack-size=8388608", "main.c", "codelab_setup.c", "-lm", "-o", "main.wasm"],
+      { "main.c": source, "codelab_setup.c": C_SETUP },
+      { stdout: collect, stderr: collect, decodeASCII: false },
+    );
+  } catch (e) {
+    if (e && typeof e.code === "number") {
+      out("info", "컴파일 오류\n\n", "c");
+      showDiagnostics(diag);
+      markErrorLines(diag);
+      return;
+    }
+    throw e;
+  }
+  if (diag.trim()) {
+    out("info", "컴파일 경고\n\n", "c");
+    showDiagnostics(diag);
+    out("info", "\n", "c");
+  }
+  markErrorLines(diag);
+
+  const code = await runWasi(files["main.wasm"], makeStdin("c"));
+  if (code === null) {
+    out("info", "\n…중지되었습니다\n", "c");
+    return;
+  }
+  const endsWithNewline = /\n$|^$/.test(outputs.c.map((s) => s[1]).join(""));
+  out("info", `${endsWithNewline ? "" : "\n"}\n…프로그램이 종료되었습니다 (종료 코드 ${code})\n`, "c");
+}
+
+class WasiExit extends Error {
+  constructor(code) { super("exit " + code); this.code = code; }
+}
+
+// 컴파일된 프로그램을 돌리기 위한 아주 작은 WASI(운영체제 흉내) 구현입니다.
+// 화면 입출력·시간·난수 정도만 제공하고, 파일 열기 같은 기능은 "지원 안 함"으로 답합니다.
+// JSPI 가 있으면 입력을 기다리는 동안(그리고 출력이 많을 때 가끔) 프로그램을 잠시 멈춰서
+// 화면을 갱신하고 중지 버튼도 받을 수 있게 합니다. 중지되면 null 을 돌려줍니다.
+async function runWasi(wasmBytes, readLine) {
+  const module = new WebAssembly.Module(wasmBytes);
+  let memory;
+  const view = () => new DataView(memory.buffer);
+  const bytes = () => new Uint8Array(memory.buffer);
+  const enc = new TextEncoder();
+  const outDec = new TextDecoder();
+  const errDec = new TextDecoder();
+  let pending = new Uint8Array(0);
+  let eof = false;
+  let lastYield = performance.now();
+
+  const ESUCCESS = 0, EBADF = 8, ESPIPE = 70, ENOSYS = 52;
+  const wasi = {
+    args_sizes_get(argc, bufSize) {
+      view().setUint32(argc, 1, true);
+      view().setUint32(bufSize, 5, true);
+      return ESUCCESS;
+    },
+    args_get(argv, buf) {
+      view().setUint32(argv, buf, true);
+      bytes().set(enc.encode("main\0"), buf);
+      return ESUCCESS;
+    },
+    environ_sizes_get(count, size) {
+      view().setUint32(count, 0, true);
+      view().setUint32(size, 0, true);
+      return ESUCCESS;
+    },
+    environ_get() { return ESUCCESS; },
+    clock_res_get(id, res) {
+      view().setBigUint64(res, 1000n, true);
+      return ESUCCESS;
+    },
+    clock_time_get(id, precision, time) {
+      const ns = id === 0
+        ? BigInt(Date.now()) * 1000000n
+        : BigInt(Math.round(performance.now() * 1e6));
+      view().setBigUint64(time, ns, true);
+      return ESUCCESS;
+    },
+    random_get(buf, len) {
+      for (let i = 0; i < len; i += 65536) {
+        crypto.getRandomValues(bytes().subarray(buf + i, buf + Math.min(len, i + 65536)));
+      }
+      return ESUCCESS;
+    },
+    fd_fdstat_get(fd, stat) {
+      if (fd > 2) return EBADF;
+      const v = view();
+      v.setUint8(stat, 2); // 문자 장치(터미널)
+      v.setUint16(stat + 2, 0, true);
+      v.setBigUint64(stat + 8, 0xffffffffn, true);
+      v.setBigUint64(stat + 16, 0xffffffffn, true);
+      return ESUCCESS;
+    },
+    fd_fdstat_set_flags(fd) { return fd > 2 ? EBADF : ESUCCESS; },
+    fd_prestat_get() { return EBADF; },
+    fd_prestat_dir_name() { return EBADF; },
+    fd_seek(fd) { return fd > 2 ? EBADF : ESPIPE; },
+    fd_close() { return ESUCCESS; },
+    fd_write(fd, iovs, iovsLen, nwritten) {
+      if (fd !== 1 && fd !== 2) return EBADF;
+      const v = view();
+      let total = 0;
+      for (let i = 0; i < iovsLen; i++) {
+        const ptr = v.getUint32(iovs + i * 8, true);
+        const len = v.getUint32(iovs + i * 8 + 4, true);
+        const chunk = bytes().slice(ptr, ptr + len);
+        if (fd === 1) out("out", outDec.decode(chunk, { stream: true }), "c");
+        else out("err", errDec.decode(chunk, { stream: true }), "c");
+        total += len;
+      }
+      v.setUint32(nwritten, total, true);
+      // 출력이 이어지는 동안 0.1초마다 한 번씩 화면에 그리고, 중지 요청을 확인합니다.
+      if (JSPI && performance.now() - lastYield > 100) {
+        return new Promise((resolve, reject) => setTimeout(() => {
+          lastYield = performance.now();
+          if (stopRequested) reject(new StopError());
+          else resolve(ESUCCESS);
+        }, 0));
+      }
+      return ESUCCESS;
+    },
+    fd_read(fd, iovs, iovsLen, nread) {
+      if (fd !== 0) return EBADF;
+      if (!pending.length && !eof) {
+        const line = readLine();
+        if (line instanceof Promise) {
+          return line.then((l) => {
+            lastYield = performance.now();
+            accept(l);
+            return fill(iovs, iovsLen, nread);
+          });
+        }
+        accept(line);
+      }
+      return fill(iovs, iovsLen, nread);
+    },
+    proc_exit(code) { throw new WasiExit(code); },
+    sched_yield() { return ESUCCESS; },
+  };
+
+  function accept(line) {
+    if (line === null) eof = true;
+    else pending = enc.encode(line + "\n");
+  }
+  function fill(iovs, iovsLen, nread) {
+    const v = view();
+    let total = 0;
+    for (let i = 0; i < iovsLen && pending.length; i++) {
+      const ptr = v.getUint32(iovs + i * 8, true);
+      const len = v.getUint32(iovs + i * 8 + 4, true);
+      const n = Math.min(len, pending.length);
+      bytes().set(pending.subarray(0, n), ptr);
+      pending = pending.subarray(n);
+      total += n;
+    }
+    v.setUint32(nread, total, true);
+    return ESUCCESS;
+  }
+  if (JSPI) {
+    wasi.fd_read = new WebAssembly.Suspending(wasi.fd_read);
+    wasi.fd_write = new WebAssembly.Suspending(wasi.fd_write);
+  }
+
+  const imports = {};
+  for (const imp of WebAssembly.Module.imports(module)) {
+    if (imp.kind !== "function") continue;
+    imports[imp.module] ??= {};
+    imports[imp.module][imp.name] = wasi[imp.name] || (() => ENOSYS);
+  }
+  const instance = new WebAssembly.Instance(module, imports);
+  memory = instance.exports.memory;
+
+  try {
+    if (JSPI) await WebAssembly.promising(instance.exports._start)();
+    else instance.exports._start();
+    return 0;
+  } catch (e) {
+    if (e instanceof WasiExit) return e.code;
+    if (e instanceof StopError) return null;
+    if (e instanceof WebAssembly.RuntimeError || e instanceof RangeError) {
+      out("err", "\n실행 중 오류: " + explainTrap(e.message) + "\n", "c");
+      return 139;
+    }
+    throw e;
+  } finally {
+    const tail = outDec.decode() + errDec.decode();
+    if (tail) out("out", tail, "c");
+  }
+}
+
+function explainTrap(msg) {
+  if (/divide by zero/i.test(msg)) return "0으로 나누었습니다. (" + msg + ")";
+  if (/out of bounds/i.test(msg)) return "잘못된 메모리 위치에 접근했습니다. 배열 범위나 포인터를 확인하세요. (" + msg + ")";
+  if (/call stack|stack overflow/i.test(msg)) return "함수 호출이 너무 깊습니다. 재귀가 끝나는지 확인하세요. (" + msg + ")";
+  if (/unreachable/i.test(msg)) return "프로그램이 비정상 종료되었습니다 (abort 등). (" + msg + ")";
+  return msg;
+}
+
+// ---------- 편집기 ----------
+let errorLines = new Set();
+function markErrorLines(diag) {
+  errorLines = new Set();
+  for (const m of diag.matchAll(/^main\.c:(\d+):\d+: (?:fatal )?error:/gm)) errorLines.add(Number(m[1]));
+  renderGutter();
+}
+function renderGutter() {
+  const n = codeEl.value.split("\n").length;
+  let html = "";
+  for (let i = 1; i <= n; i++) {
+    html += errorLines.has(i) ? `<span class="err">${i}</span>\n` : `${i}\n`;
+  }
+  gutterEl.innerHTML = html;
+  gutterEl.scrollTop = codeEl.scrollTop;
+}
+
+codeEl.addEventListener("input", () => {
+  codes[lang] = codeEl.value;
+  save("code." + lang, codeEl.value);
+  if (errorLines.size) errorLines = new Set();
+  renderGutter();
+});
+codeEl.addEventListener("scroll", () => { gutterEl.scrollTop = codeEl.scrollTop; });
+
+function insertText(text) {
+  // execCommand 를 쓰면 Ctrl+Z 되돌리기가 그대로 동작합니다.
+  if (!document.execCommand("insertText", false, text)) {
+    const { selectionStart: s, selectionEnd: e } = codeEl;
+    codeEl.value = codeEl.value.slice(0, s) + text + codeEl.value.slice(e);
+    codeEl.selectionStart = codeEl.selectionEnd = s + text.length;
+    codeEl.dispatchEvent(new Event("input"));
+  }
+}
+
+codeEl.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    insertText("    ");
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    run();
+    return;
+  }
+  // 줄을 바꿀 때 윗줄 들여쓰기를 이어 줍니다. ':' (Python) 나 '{' (C) 뒤에서는 한 단계 더 들여씁니다.
+  if (e.key === "Enter" && !e.isComposing && !e.shiftKey) {
+    e.preventDefault();
+    const before = codeEl.value.slice(0, codeEl.selectionStart);
+    const line = before.slice(before.lastIndexOf("\n") + 1);
+    let indent = line.match(/^[ \t]*/)[0];
+    const opener = lang === "python" ? /:\s*$/ : /\{\s*$/;
+    if (opener.test(line)) indent += "    ";
+    insertText("\n" + indent);
+  }
+});
+
+// ---------- 화면 상태 ----------
+function render() {
+  const st = state[lang];
+  const anyRunning = state.python.status === "running" || state.c.status === "running";
+  const busy = st.status === "loading" || st.status === "running";
+
+  for (const b of langBtns) {
+    b.classList.toggle("on", b.dataset.lang === lang);
+    b.setAttribute("aria-selected", b.dataset.lang === lang);
+    b.disabled = anyRunning;
+  }
+  document.getElementById("file-name").textContent = LANGS[lang].file;
+  document.getElementById("lang-note").textContent = LANGS[lang].note;
+  canvasBox.hidden = lang !== "python";
+  stdinBox.hidden = stdinModeEl.value !== "text";
+
+  // 실행 중에는 실행 버튼이 중지 버튼으로 바뀝니다 (JSPI 가 있을 때만 멈출 수 있습니다).
+  const canStop = st.status === "running" && JSPI;
+  runBtn.disabled = (busy && !canStop) || st.status === "failed";
+  runBtn.classList.toggle("stop", canStop);
+  clearBtn.disabled = busy;
+  sampleBtn.disabled = busy;
+  stdinModeEl.disabled = busy;
+  if (st.status === "loading" || st.status === "idle") {
+    runBtn.innerHTML = `<span class="spin"></span> 준비 중… ${st.progress}`;
+  } else if (canStop) {
+    runBtn.textContent = "■ 중지";
+  } else if (st.status === "running") {
+    runBtn.innerHTML = `<span class="spin"></span> ${lang === "c" ? "컴파일·실행 중…" : "실행 중…"}`;
+  } else {
+    runBtn.textContent = "▶ 실행 (Ctrl+Enter)";
+  }
+}
+
+function switchLang(next) {
+  if (next === lang) return;
+  lang = next;
+  save("lang", lang);
+  codeEl.value = codes[lang];
+  errorLines = new Set();
+  renderGutter();
+  renderOutput();
+  ensureLoaded();
+  render();
+}
+
+function ensureLoaded() {
+  if (state[lang].status !== "idle") return;
+  out("info", LANGS[lang].loadingMsg, lang);
+  if (lang === "python") loadPython();
+  else loadC();
+}
+
+async function run() {
+  const which = lang;
+  const st = state[which];
+  if (st.status !== "ready") return;
+
+  save("code." + which, codeEl.value);
+  if (stdinModeEl.value === "text") save("stdin", stdinEl.value);
+  clearOutput(which);
+  errorLines = new Set();
+  renderGutter();
+  stopRequested = false;
+  queuedLines.length = 0;
+  st.status = "running";
+  render();
+  // 버튼이 "실행 중"으로 바뀐 모습이 먼저 그려지도록 한 박자 쉽니다.
+  await new Promise((r) => setTimeout(r, 30));
+  try {
+    if (which === "python") await runPython();
+    else await runC();
+  } catch (e) {
+    out("err", "\n" + (e && e.message ? e.message : String(e)), which);
+  } finally {
+    if (inputWaiter) {
+      inputWaiter = null;
+      consoleIn.remove();
+    }
+    st.status = "ready";
+    render();
+    renderOutput();
+  }
+}
+
+for (const b of langBtns) b.addEventListener("click", () => switchLang(b.dataset.lang));
+runBtn.addEventListener("click", () => (state[lang].status === "running" ? stopRun() : run()));
+if (!JSPI) stdinModeEl.options[0].textContent = "실행 중 입력창";
+clearBtn.addEventListener("click", () => { clearOutput(); errorLines = new Set(); renderGutter(); });
+sampleBtn.addEventListener("click", () => {
+  if (codeEl.value !== LANGS[lang].sample && !confirm("지금 코드를 지우고 예제 코드로 바꿀까요?")) return;
+  codeEl.value = LANGS[lang].sample;
+  codeEl.dispatchEvent(new Event("input"));
+});
+stdinModeEl.addEventListener("change", () => { save("stdinMode", stdinModeEl.value); render(); });
+stdinEl.addEventListener("input", () => save("stdin", stdinEl.value));
+
+codeEl.value = codes[lang];
+renderGutter();
+ensureLoaded();
+render();
+</script>
+</body>
+</html>

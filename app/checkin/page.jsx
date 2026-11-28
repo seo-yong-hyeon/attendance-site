@@ -4,15 +4,18 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import AuthGate from "../../components/AuthGate";
+import PageHero from "../../components/PageHero";
 import * as db from "../../lib/db";
 
 export default function CheckinPage() {
   return (
-    <AuthGate>
-      <Suspense fallback={<Shell state="loading" text="불러오는 중…" />}>
-        <Checkin />
-      </Suspense>
-    </AuthGate>
+    <PageHero emoji="✅" title="출석 체크" tint="blue" width="sm">
+      <AuthGate>
+        <Suspense fallback={<Shell state="loading" text="불러오는 중…" />}>
+          <Checkin />
+        </Suspense>
+      </AuthGate>
+    </PageHero>
   );
 }
 
@@ -51,7 +54,7 @@ function Shell({ state, text }) {
       : { bg: "bg-slate-400", Icon: Loader2 };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-100 px-6">
+    <div className="flex flex-col items-center rounded-3xl bg-white px-6 py-10 shadow-[0_4px_20px_rgba(15,23,42,0.08)]">
       <div
         className={`flex h-24 w-24 items-center justify-center rounded-full ${tone.bg}`}
       >
@@ -73,7 +76,7 @@ function Shell({ state, text }) {
 
       <a
         href="/"
-        className="mt-8 rounded bg-slate-800 px-6 py-2.5 text-sm font-medium text-white"
+        className="mt-8 rounded-xl bg-indigo-500 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-600"
       >
         내 출결 보기
       </a>

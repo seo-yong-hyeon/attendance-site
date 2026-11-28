@@ -73,8 +73,8 @@ function GradeGate({ onEnter }) {
   }
 
   return (
-    <div className="mx-auto max-w-sm rounded bg-white p-6 text-center shadow-sm">
-      <GraduationCap size={28} className="mx-auto mb-2 text-yellow-500" />
+    <div className="mx-auto max-w-sm rounded-3xl bg-white p-8 text-center shadow-[0_4px_20px_rgba(15,23,42,0.08)]">
+      <GraduationCap size={28} className="mx-auto mb-2 text-indigo-500" />
       <h2 className="text-base font-semibold text-slate-800">반편성 — 학년 선택</h2>
       <p className="mt-1 text-xs text-slate-500">
         학년별로 데이터가 나뉘어 저장됩니다. (예: 3학년)
@@ -86,7 +86,7 @@ function GradeGate({ onEnter }) {
           list="placementGradeList"
           placeholder="학년 입력 (예: 3학년)"
           autoFocus
-          className="rounded border border-slate-200 px-3 py-2 text-sm text-center"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-center text-[15px] outline-none focus:border-indigo-300 focus:bg-white"
         />
         <datalist id="placementGradeList">
           {recentGrades.map((g) => (
@@ -96,7 +96,7 @@ function GradeGate({ onEnter }) {
         <button
           type="submit"
           disabled={!value.trim()}
-          className="rounded bg-yellow-400 py-2 text-sm font-semibold text-slate-900 disabled:opacity-40"
+          className="rounded-xl bg-indigo-500 py-3 text-[15px] font-semibold text-white hover:bg-indigo-600 disabled:opacity-40"
         >
           시작
         </button>

@@ -144,29 +144,29 @@ export default function AttendanceApp() {
     return <div className="p-10 text-center text-sm text-slate-500">불러오는 중…</div>;
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      <div className="bg-slate-800">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 pb-2 pt-4">
-          <h1 className="text-lg font-semibold text-white">{SCHOOL}</h1>
+    <div className="text-slate-900">
+      <div className="rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)] px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">{SCHOOL}</h2>
           <div className="flex items-center gap-4">
-            <PasswordChangeButton className="flex items-center gap-1.5 text-sm text-slate-300 hover:text-white" />
+            <PasswordChangeButton className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900" />
             <button
               onClick={() => supabase.auth.signOut()}
-              className="flex items-center gap-1.5 text-sm text-slate-300 hover:text-white"
+              className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"
             >
               <LogOut size={14} /> 로그아웃
             </button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-5xl gap-6 px-5">
+        <nav className="mt-3 flex gap-1 rounded-xl bg-slate-100 p-1">
           {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`border-b-2 pb-2.5 text-sm font-medium transition ${
+              className={`flex-1 rounded-lg py-2 text-sm font-semibold transition ${
                 tab === t.id
-                  ? "border-yellow-400 text-yellow-400"
-                  : "border-transparent text-slate-300 hover:text-white"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
               }`}
             >
               {t.label}
@@ -175,7 +175,7 @@ export default function AttendanceApp() {
         </nav>
       </div>
 
-      <div className="mx-auto max-w-5xl px-5 py-4">
+      <div className="py-4">
         <p className="mb-3 text-xs text-slate-500">
           {tabs.find((t) => t.id === tab).label}
           <span className="mx-1.5">›</span>

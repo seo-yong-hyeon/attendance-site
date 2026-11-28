@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import AuthGate from "../components/AuthGate";
+import PageHero from "../components/PageHero";
 import AttendanceApp from "../components/AttendanceApp";
 import StudentApp from "../components/StudentApp";
 import MasterApp from "../components/MasterApp";
@@ -9,9 +10,16 @@ import * as db from "../lib/db";
 
 export default function Page() {
   return (
-    <AuthGate>
-      <Router />
-    </AuthGate>
+    <PageHero
+      emoji="✅"
+      title="자동출결"
+      subtitle="학생은 QR 로 출석하고, 선생님은 조회·종례 출결을 기록합니다."
+      tint="blue"
+    >
+      <AuthGate>
+        <Router />
+      </AuthGate>
+    </PageHero>
   );
 }
 
@@ -38,9 +46,7 @@ function Router() {
 
   if (who === undefined)
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">
-        불러오는 중…
-      </div>
+      <div className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>
     );
 
   if (who.kind === "master") return <MasterApp />;

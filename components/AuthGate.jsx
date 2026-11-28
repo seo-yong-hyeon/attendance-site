@@ -24,9 +24,7 @@ export default function AuthGate({ children }) {
 
   if (session === undefined)
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">
-        불러오는 중…
-      </div>
+      <div className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>
     );
 
   if (!session) return <LoginScreen />;
@@ -37,14 +35,9 @@ function LoginScreen() {
   const [role, setRole] = useState("student");
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-800 px-5 py-10">
-      <div className="w-full max-w-sm overflow-hidden rounded-xl bg-white shadow-lg">
-        <div className="bg-yellow-400 px-6 py-6 text-center">
-          <h1 className="text-xl font-bold text-slate-900">세연중학교</h1>
-          <p className="mt-0.5 text-sm text-slate-800">출석부</p>
-        </div>
-
-        <div className="flex border-b border-slate-200">
+    <div className="mx-auto w-full max-w-sm">
+      <div className="overflow-hidden rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)]">
+        <div className="flex">
           {[
             { id: "student", label: "학생", icon: GraduationCap },
             { id: "teacher", label: "선생님", icon: User },
@@ -52,10 +45,10 @@ function LoginScreen() {
             <button
               key={t.id}
               onClick={() => setRole(t.id)}
-              className={`flex flex-1 items-center justify-center gap-1.5 border-b-2 py-3 text-sm font-medium transition ${
+              className={`flex flex-1 items-center justify-center gap-1.5 py-4 text-[15px] font-semibold transition ${
                 role === t.id
-                  ? "border-slate-800 text-slate-900"
-                  : "border-transparent text-slate-400 hover:text-slate-600"
+                  ? "bg-white text-slate-900"
+                  : "bg-indigo-50 text-slate-400 hover:text-slate-600"
               }`}
             >
               <t.icon size={16} />
@@ -64,14 +57,10 @@ function LoginScreen() {
           ))}
         </div>
 
-        <div className="p-6">
+        <div className="p-6 pt-7">
           {role === "student" ? <StudentLogin /> : <TeacherLogin />}
         </div>
       </div>
-
-      <a href="/tools" className="mt-4 text-xs text-slate-400 hover:text-slate-200">
-        파이썬 실행 · 반편성 도구 →
-      </a>
     </div>
   );
 }
@@ -80,7 +69,7 @@ function Field(props) {
   return (
     <input
       {...props}
-      className="mb-2 w-full rounded border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-slate-400"
+      className="mb-2.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[15px] outline-none transition focus:border-indigo-300 focus:bg-white"
     />
   );
 }
@@ -140,7 +129,7 @@ function StudentLogin() {
       <button
         onClick={submit}
         disabled={busy || !ready}
-        className="mt-1 w-full rounded bg-yellow-400 py-2.5 text-sm font-semibold text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
+        className="mt-1 w-full rounded-xl bg-indigo-500 py-3 text-[15px] font-semibold text-white transition hover:bg-indigo-600 disabled:bg-slate-100 disabled:text-slate-400"
       >
         {busy ? "확인 중…" : "들어가기"}
       </button>
@@ -193,7 +182,7 @@ function TeacherLogin() {
       <button
         onClick={submit}
         disabled={busy || !id || !password}
-        className="mt-1 w-full rounded bg-slate-800 py-2.5 text-sm font-semibold text-white disabled:bg-slate-200 disabled:text-slate-400"
+        className="mt-1 w-full rounded-xl bg-indigo-500 py-3 text-[15px] font-semibold text-white transition hover:bg-indigo-600 disabled:bg-slate-100 disabled:text-slate-400"
       >
         {busy ? "확인 중…" : "로그인"}
       </button>

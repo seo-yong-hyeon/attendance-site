@@ -30,18 +30,18 @@ export default function MasterApp() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <div className="bg-slate-800">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 pb-4 pt-4">
-          <h1 className="flex items-center gap-2 text-lg font-semibold text-white">
-            <ShieldCheck size={18} className="text-yellow-400" />
+    <div className="mx-auto max-w-3xl">
+      <div className="rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)] px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <ShieldCheck size={18} className="text-indigo-500" />
             관리자
-          </h1>
+          </h2>
           <div className="flex items-center gap-4">
-            <PasswordChangeButton className="flex items-center gap-1 text-sm text-slate-300 hover:text-white" />
+            <PasswordChangeButton className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900" />
             <button
               onClick={() => supabase.auth.signOut()}
-              className="flex items-center gap-1 text-sm text-slate-300 hover:text-white"
+              className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"
             >
               <LogOut size={14} /> 로그아웃
             </button>
@@ -49,7 +49,7 @@ export default function MasterApp() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-3xl px-5 py-5">
+      <div className="py-5">
         {error && (
           <p className="mb-3 rounded bg-rose-50 px-3 py-2 text-sm text-rose-700">
             {error}
