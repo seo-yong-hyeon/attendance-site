@@ -1,5 +1,6 @@
 import PageHero from "../../components/PageHero";
 import MonitorApp from "../../components/monitor/MonitorApp";
+import InstallGuide from "../../components/monitor/InstallGuide";
 
 export const metadata = {
   title: "화면 모니터 - 세연중학교",
@@ -15,6 +16,7 @@ export default function MonitorPage() {
       width="full"
     >
       <MonitorApp />
+      <InstallGuide />
     </PageHero>
   );
 }
