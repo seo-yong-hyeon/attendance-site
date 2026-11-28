@@ -86,17 +86,17 @@ export default function MonitorApp() {
   const room = rooms.find((r) => r.id === activeId);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-100">
-      <div className="bg-slate-800">
-        <div className="flex flex-wrap items-center gap-3 px-5 py-3">
-          <h1 className="text-lg font-semibold text-white">화면 모니터</h1>
-          <nav className="flex flex-wrap gap-1">
+    <div className="flex flex-col gap-4">
+      <div className="rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)] px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-lg font-bold text-slate-900">교실</h2>
+          <nav className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 empty:hidden">
             {rooms.map((r) => (
               <button
                 key={r.id}
                 onClick={() => updateRooms(rooms, r.id)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                  r.id === activeId ? "bg-yellow-400 text-slate-900" : "text-slate-300 hover:bg-slate-700 hover:text-white"
+                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                  r.id === activeId ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
                 }`}
               >
                 {r.name}
@@ -107,7 +107,7 @@ export default function MonitorApp() {
             <HeaderButton icon={Plus} onClick={addRoom}>
               교실 추가
             </HeaderButton>
-            <label className="flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white">
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-50 hover:text-slate-900">
               <Upload size={15} /> 키 가져오기
               <input
                 type="file"
@@ -123,12 +123,12 @@ export default function MonitorApp() {
       {room ? (
         <RoomView key={room.id} room={room} onDelete={() => deleteRoom(room)} />
       ) : (
-        <div className="mx-auto mt-20 max-w-md rounded-xl bg-white p-8 text-center shadow-sm">
+        <div className="mx-auto mt-6 max-w-md rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)] p-8 text-center">
           <h2 className="text-lg font-semibold text-slate-800">교실을 먼저 만드세요</h2>
           <p className="mt-2 text-sm leading-6 text-slate-500">
             교실을 만들면 연결 코드가 생깁니다. 학생 PC 에 ClassMonitor 를 설치하고 이 코드를 넣으면 여기에 화면이 나타납니다.
           </p>
-          <button onClick={addRoom} className="mt-5 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
+          <button onClick={addRoom} className="mt-5 rounded-xl bg-indigo-500 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-600">
             교실 만들기
           </button>
         </div>
@@ -178,7 +178,7 @@ function RoomView({ room, onDelete }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-5 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)] px-5 py-3">
         <span className="mr-2 text-sm text-slate-500">
           서버 {snap.server} · 학생 PC <b className="text-slate-800">{connected}</b>대 연결
         </span>
@@ -208,11 +208,11 @@ function RoomView({ room, onDelete }) {
       </div>
 
       {pcs.length === 0 ? (
-        <p className="mt-16 text-center text-sm text-slate-500">
+        <p className="mt-12 text-center text-sm text-slate-600">
           켜져 있는 학생 PC 가 없습니다. 학생 PC 에 ClassMonitor 를 설치하고 연결 코드를 넣어 주세요.
         </p>
       ) : (
-        <div className="grid gap-4 p-5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
           {pcs.map((p) => (
             <Tile key={p.id} pc={p} label={label(p.id)} onOpen={() => setFocusId(p.id)} />
           ))}
@@ -236,7 +236,7 @@ function RoomView({ room, onDelete }) {
 
 function Tile({ pc, label, onOpen }) {
   return (
-    <button onClick={onOpen} className="overflow-hidden rounded-lg bg-white text-left shadow-sm ring-1 ring-slate-200 hover:ring-2 hover:ring-blue-500">
+    <button onClick={onOpen} className="overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 ring-slate-200 hover:ring-2 hover:ring-indigo-400">
       <div className="relative aspect-video bg-slate-900">
         <Video stream={pc.stream} className="h-full w-full object-contain" />
         {!pc.stream && <span className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">{pc.state}</span>}
@@ -462,7 +462,7 @@ function askUrl(then) {
 
 function HeaderButton({ icon: Icon, children, onClick }) {
   return (
-    <button onClick={onClick} className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white">
+    <button onClick={onClick} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-50 hover:text-slate-900">
       <Icon size={15} /> {children}
     </button>
   );
