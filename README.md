@@ -70,6 +70,20 @@ lib/codes.js            화면 코드 ↔ DB status·reason
 전교생 이름과 생년월일이 모이는 작업이라 일부러 이렇게 했습니다.
 다른 컴퓨터에서는 보이지 않고, 브라우저 자료를 지우면 함께 사라집니다.
 
+## 화면 모니터
+
+`/monitor` 페이지에서 컴퓨터실 학생 PC 화면을 보고 제어합니다.
+학생 PC 쪽 프로그램은 별도 폴더 `class-monitor` 에 있고, 설치 방법도 그 폴더의 README 에 있습니다.
+
+- 같은 Supabase 프로젝트의 실시간 채널로 연결 요청만 주고받고, 화면은 컴퓨터실 안에서 직접 전송합니다 (DB 테이블 추가 없음)
+- 교실 목록과 교사 서명 키는 브라우저에만 저장됩니다
+
+```
+components/monitor/MonitorApp.jsx  화면
+components/monitor/classroom.js    실시간 채널 + WebRTC 연결 관리
+components/monitor/crypto.js       교실 키, 연결 코드, 연결 요청 서명
+```
+
 ## 아직 안 된 것
 
 - 엑셀 내보내기 버튼 (화면만 있고 동작 없음)
