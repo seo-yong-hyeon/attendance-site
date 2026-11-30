@@ -36,12 +36,21 @@ function offerText(roomId, m) {
   return ["class-monitor-offer", roomId, m.to, m.session, m.ts, m.nonce, m.sdp].join("\n");
 }
 
-export async function signOffer(key, roomId, m) {
-  const sig = await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" },
-    key,
-    new TextEncoder().encode(offerText(roomId, m))
-  );
+// 화면 연결이 안 될 때 서버로 보내는 명령(잠금·메시지 등). 에이전트 쪽 cmdText 와 순서가 같아야 합니다.
+function cmdText(roomId, m) {
+  return ["class-monitor-cmd", roomId, m.to, m.session, m.ts, m.nonce, m.body].join("\n");
+}
+
+export function signOffer(key, roomId, m) {
+  return sign(key, offerText(roomId, m));
+}
+
+export function signCommand(key, roomId, m) {
+  return sign(key, cmdText(roomId, m));
+}
+
+async function sign(key, text) {
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(text));
   return bytesToB64(new Uint8Array(sig));
 }
 

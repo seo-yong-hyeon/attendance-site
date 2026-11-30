@@ -1,16 +1,30 @@
 import { supabase } from "../../lib/supabaseClient";
-import { importSigner, signOffer } from "./crypto";
+import { importSigner, signCommand, signOffer } from "./crypto";
 
 // 교실 하나에 대한 연결을 관리합니다.
 // Supabase 실시간 채널로는 "누가 켜져 있는지"와 연결 요청/응답만 주고받고,
 // 화면 영상과 제어 명령은 WebRTC 로 학생 PC 와 직접 주고받습니다.
+// 직접 연결이 안 되는 PC 에는 잠금·메시지 같은 명령을 서명해서 서버로 대신 보냅니다.
+
+// 교사 PC 와 학생 PC 가 다른 망(무선/유선 등)에 있을 때 바깥 주소로라도 연결해 보려고 STUN 을 씁니다.
+const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
+
+// 서버를 거쳐도 되는 명령. 마우스처럼 자주 보내는 것은 빼둡니다.
+const RELAY = new Set(["lock", "unlock", "message", "url", "power", "text", "key"]);
+
+// 이만큼 연달아 실패하면 "화면 연결 실패"로 보여 줍니다.
+const FAIL_LIMIT = 2;
+
 export class Classroom {
   constructor(room, onChange) {
     this.room = room;
     this.onChange = onChange;
     this.session = crypto.randomUUID();
-    this.peers = new Map(); // PC 이름 → { pc, dc, stream, state, locked, timer }
+    this.peers = new Map(); // PC 이름 → { pc, dc, stream, state, timer }
     this.online = new Set();
+    this.meta = new Map(); // PC 이름 → { ips, v }  (에이전트가 presence 로 알려 줌)
+    this.locked = new Map(); // PC 이름 → 잠금 여부
+    this.fails = new Map(); // PC 이름 → 연속 실패 횟수
     this.server = "연결 중";
     this.closed = false;
   }
@@ -23,6 +37,12 @@ export class Classroom {
     });
     this.channel.on("presence", { event: "sync" }, () => this.syncPresence());
     this.channel.on("broadcast", { event: "answer" }, ({ payload }) => this.onAnswer(payload));
+    this.channel.on("broadcast", { event: "state" }, ({ payload }) => {
+      if (payload?.pc) {
+        this.locked.set(payload.pc, !!payload.locked);
+        this.emit();
+      }
+    });
     this.channel.subscribe((s) => {
       this.server = s === "SUBSCRIBED" ? "연결됨" : "연결 중";
       this.emit();
@@ -36,8 +56,12 @@ export class Classroom {
   }
 
   syncPresence() {
-    this.online = new Set(Object.keys(this.channel.presenceState()));
+    const state = this.channel.presenceState();
+    this.online = new Set(Object.keys(state));
     for (const id of this.online) {
+      const m = state[id]?.[0] || {};
+      this.meta.set(id, { ips: m.ips || [], v: m.v || "" });
+      if (m.locked !== undefined) this.locked.set(id, !!m.locked);
       const p = this.peers.get(id);
       if (!p || p.state === "끊김") this.call(id);
     }
@@ -47,14 +71,17 @@ export class Classroom {
 
   async call(id) {
     this.drop(id);
-    const pc = new RTCPeerConnection({ iceServers: [] });
-    const peer = { pc, dc: null, stream: null, state: "연결 중", locked: false, timer: null };
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const peer = { pc, dc: null, stream: null, state: "연결 중", timer: null };
     this.peers.set(id, peer);
 
     pc.addTransceiver("video", { direction: "recvonly" });
     peer.dc = pc.createDataChannel("ctl");
-    peer.dc.onopen = () => this.setState(id, peer, "연결됨");
-    peer.dc.onmessage = (e) => this.onPeerMessage(peer, e.data);
+    peer.dc.onopen = () => {
+      this.fails.set(id, 0);
+      this.setState(id, peer, "연결됨");
+    };
+    peer.dc.onmessage = (e) => this.onPeerMessage(id, e.data);
     pc.ontrack = (e) => {
       peer.stream = new MediaStream([e.track]);
       this.emit();
@@ -65,7 +92,7 @@ export class Classroom {
     // 학생 PC 가 응답하지 않으면 잠시 뒤 다시 요청합니다.
     peer.timer = setTimeout(() => {
       if (peer.state !== "연결됨") this.retry(id, peer);
-    }, 10000);
+    }, 15000);
 
     await pc.setLocalDescription(await pc.createOffer());
     await iceDone(pc);
@@ -85,11 +112,14 @@ export class Classroom {
 
   retry(id, peer) {
     if (this.peers.get(id) !== peer || this.closed) return;
+    if (peer.state !== "끊김") this.fails.set(id, (this.fails.get(id) || 0) + 1);
     this.setState(id, peer, "끊김");
     clearTimeout(peer.timer);
+    // 계속 실패하는 PC 는 너무 자주 다시 시도하지 않습니다.
+    const wait = (this.fails.get(id) || 0) >= FAIL_LIMIT ? 15000 : 3000;
     peer.timer = setTimeout(() => {
       if (this.peers.get(id) === peer && this.online.has(id)) this.call(id);
-    }, 3000);
+    }, wait);
   }
 
   drop(id) {
@@ -111,7 +141,7 @@ export class Classroom {
     } catch {}
   }
 
-  onPeerMessage(peer, data) {
+  onPeerMessage(id, data) {
     let m;
     try {
       m = JSON.parse(data);
@@ -119,7 +149,7 @@ export class Classroom {
       return;
     }
     if (m.t === "info" || m.t === "state") {
-      peer.locked = !!m.locked;
+      this.locked.set(id, !!m.locked);
       this.emit();
     }
   }
@@ -133,10 +163,17 @@ export class Classroom {
   send(id, msg) {
     const p = this.peers.get(id);
     if (p?.dc?.readyState === "open") p.dc.send(JSON.stringify(msg));
+    else if (RELAY.has(msg.t) && this.online.has(id)) this.relay(id, msg);
   }
 
   sendAll(msg) {
-    for (const id of this.peers.keys()) this.send(id, msg);
+    for (const id of this.online) this.send(id, msg);
+  }
+
+  async relay(id, msg) {
+    const m = { to: id, session: this.session, ts: Date.now(), nonce: crypto.randomUUID(), body: JSON.stringify(msg) };
+    m.sig = await signCommand(this.signer, this.room.id, m);
+    this.channel.send({ type: "broadcast", event: "cmd", payload: m });
   }
 
   emit() {
@@ -144,7 +181,16 @@ export class Classroom {
     const ids = new Set([...this.online, ...this.peers.keys()]);
     const list = [...ids].map((id) => {
       const p = this.peers.get(id);
-      return { id, state: p?.state || "꺼짐", stream: p?.stream || null, locked: !!p?.locked };
+      let state = p?.state || "꺼짐";
+      if (state !== "연결됨" && this.online.has(id) && (this.fails.get(id) || 0) >= FAIL_LIMIT) state = "화면 연결 실패";
+      return {
+        id,
+        state,
+        stream: p?.stream || null,
+        locked: !!this.locked.get(id),
+        ips: this.meta.get(id)?.ips || [],
+        version: this.meta.get(id)?.v || "",
+      };
     });
     this.onChange({ server: this.server, pcs: list });
   }

@@ -155,6 +155,7 @@ function RoomView({ room, onDelete }) {
   const label = (id) => labels[id] || id;
   const pcs = [...snap.pcs].sort((a, b) => label(a.id).localeCompare(label(b.id), "ko", { numeric: true }));
   const connected = pcs.filter((p) => p.state === "연결됨").length;
+  const on = pcs.filter((p) => p.state !== "꺼짐").length;
   const focused = pcs.find((p) => p.id === focusId);
 
   function rename(id) {
@@ -180,7 +181,7 @@ function RoomView({ room, onDelete }) {
     <>
       <div className="flex flex-wrap items-center gap-2 rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)] px-5 py-3">
         <span className="mr-2 text-sm text-slate-500">
-          서버 {snap.server} · 학생 PC <b className="text-slate-800">{connected}</b>대 연결
+          서버 {snap.server} · 켜진 PC <b className="text-slate-800">{on}</b>대 · 화면 연결 <b className="text-slate-800">{connected}</b>대
         </span>
         <ToolButton icon={Lock} onClick={() => c?.sendAll({ t: "lock", s: prompt("잠금 화면에 띄울 말 (비워도 됩니다)") ?? "" })}>
           전체 잠금
@@ -239,7 +240,7 @@ function Tile({ pc, label, onOpen }) {
     <button onClick={onOpen} className="overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 ring-slate-200 hover:ring-2 hover:ring-indigo-400">
       <div className="relative aspect-video bg-slate-900">
         <Video stream={pc.stream} className="h-full w-full object-contain" />
-        {!pc.stream && <span className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">{pc.state}</span>}
+        {!pc.stream && <NoVideo pc={pc} />}
         {pc.locked && (
           <span className="absolute right-2 top-2 rounded bg-red-600 p-1 text-white">
             <Lock size={14} />
@@ -250,13 +251,37 @@ function Tile({ pc, label, onOpen }) {
         <StateDot state={pc.state} />
         <span className="truncate text-sm font-medium text-slate-800">{label}</span>
         {label !== pc.id && <span className="truncate text-xs text-slate-400">{pc.id}</span>}
+        {pc.ips.length > 0 && <span className="ml-auto truncate text-xs text-slate-400" title={pc.ips.join(", ")}>{pc.ips.join(", ")}</span>}
       </div>
     </button>
   );
 }
 
+// 화면이 안 올 때 이유를 보여 줍니다.
+function NoVideo({ pc }) {
+  return (
+    <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-4 text-center text-sm text-slate-400">
+      {pc.state}
+      {pc.state === "화면 연결 실패" && (
+        <span className="text-xs leading-5 text-slate-500">
+          교사 PC 와 다른 망이거나 방화벽에 막혔습니다.
+          <br />
+          잠금·메시지·사이트 열기는 서버로 전달됩니다.
+          {!pc.version && (
+            <>
+              <br />
+              학생 PC 프로그램을 최신 버전으로 다시 설치하세요.
+            </>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function StateDot({ state }) {
-  const color = state === "연결됨" ? "bg-green-500" : state === "꺼짐" ? "bg-slate-300" : "bg-amber-400";
+  const color =
+    state === "연결됨" ? "bg-green-500" : state === "꺼짐" ? "bg-slate-300" : state === "화면 연결 실패" ? "bg-red-500" : "bg-amber-400";
   return <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`} title={state} />;
 }
 
@@ -404,7 +429,7 @@ function FocusView({ pc, label, classroom, onRename, onClose }) {
         onBlur={releaseKeys}
       >
         <Video stream={pc.stream} videoRef={videoRef} className="absolute inset-0 h-full w-full object-contain" />
-        {!pc.stream && <span className="absolute inset-0 flex items-center justify-center text-slate-400">{pc.state}</span>}
+        {!pc.stream && <NoVideo pc={pc} />}
         {control && (
           <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded bg-black/60 px-3 py-1 text-xs text-white">
             화면을 한 번 클릭하면 키보드도 학생 PC 로 들어갑니다 · Ctrl+Alt+Del 은 보낼 수 없습니다
