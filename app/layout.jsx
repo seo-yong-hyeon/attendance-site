@@ -1,6 +1,6 @@
 import "./globals.css";
 import SiteHeader from "../components/SiteHeader";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "../lib/site";
+import { NAVER_SITE_VERIFICATION, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "../lib/site";
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
@@ -18,8 +18,11 @@ export const metadata = {
     description: SITE_DESCRIPTION,
   },
   robots: { index: true, follow: true },
-  // 구글 서치 콘솔에서 받은 확인 코드 (Vercel 환경 변수 GOOGLE_SITE_VERIFICATION)
-  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
+  // 검색엔진 사이트 소유 확인. 구글은 DNS(TXT)로 확인했고, 필요하면 환경 변수 GOOGLE_SITE_VERIFICATION 으로도 넣을 수 있습니다.
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+    other: { "naver-site-verification": NAVER_SITE_VERIFICATION },
+  },
 };
 
 // 구글이 검색 결과에 사이트 이름을 "comedu" 로 보여 주도록 알려 줍니다.
