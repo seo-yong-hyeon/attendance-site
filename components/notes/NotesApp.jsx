@@ -200,7 +200,7 @@ export default function NotesApp() {
 
         {!staff && (
           <p className="mt-4 text-xs text-slate-400">
-            선생님은 <Link href="/" className="underline">자동출결</Link> 탭에서 로그인하면 여기서 바로 고칠 수 있습니다.
+            선생님은 <Link href="/" className="underline">로그인</Link> 탭에서 로그인하면 여기서 바로 고칠 수 있습니다.
           </p>
         )}
       </div>

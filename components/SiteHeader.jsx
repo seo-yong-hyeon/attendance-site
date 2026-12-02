@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 // 상단 탭 목록입니다. 새 기능 페이지를 만들면 여기에 한 줄 추가하면 탭이 생깁니다.
 export const SITE_TABS = [
-  { href: "/", label: "자동출결" },
+  { href: "/", label: "로그인" },
   { href: "/coding", label: "실습 코딩" },
   { href: "/placement", label: "반편성" },
   { href: "/monitor", label: "화면 모니터" },
@@ -13,7 +13,7 @@ export const SITE_TABS = [
 ];
 
 function isActive(pathname, href) {
-  if (href === "/") return pathname === "/" || pathname.startsWith("/checkin");
+  if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(href + "/");
 }
 

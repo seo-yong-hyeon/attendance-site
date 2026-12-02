@@ -1,58 +1,37 @@
-# 세연중학교 출석부
+# Weed
 
-담임용 조회·종례 출결 + 학생 QR 출결. Next.js + Supabase.
+학교 수업용 사이트: 로그인, 실습 코딩, 반편성, 화면 모니터, 공유 메모. Next.js + Supabase.
 
-## 1. Supabase SQL 실행
+## 로그인과 계정
 
-Supabase 대시보드 → SQL Editor 에서 `supabase/migrations` 안의 파일을
-번호 순서대로 실행합니다.
+첫 화면(로그인 탭)에서 학생은 학번, 선생님·관리자는 아이디로 로그인합니다.
+예전 자동출결(조회·종례, QR 출결) 기능은 없앴습니다. DB 의 출결 표와 자료는 그대로 남아 있습니다.
 
-```
-001_schema.sql
-002_student_name.sql
-004_student_code_and_qr.sql
-```
+| 역할 | 로그인 | 로그인한 뒤 |
+|---|---|---|
+| 관리자 | 선생님 탭, 아이디 `admin` | 선생님·학생 계정 만들기, 비밀번호 초기화 |
+| 선생님 | 선생님 탭, 관리자가 만든 아이디 | 내 정보, 비밀번호 변경, 공유 메모 쓰기 |
+| 학생 | 학생 탭, 학번 (첫 비밀번호 000000) | 내 정보, 비밀번호 변경 |
 
-## 2. Supabase 설정 두 가지
+- 학생 계정은 관리자 화면의 "학생 추가" 에 `1101 홍길동` 처럼 한 줄에 한 명씩 붙여넣어 만듭니다
+- 선생님을 추가하면 그 선생님의 반이 함께 만들어지고, 학생은 그 반 중 하나에 넣습니다
+- 계정 생성·비밀번호 초기화는 서버(API Route)에서 secret 키로만 합니다 (`app/api/*`)
 
-Authentication → Providers → Email
+## 처음 설치
 
-- **Confirm email 끄기** — 학생 계정은 실제 메일 주소가 아니라서
-  이게 켜져 있으면 학생 로그인이 전부 막힙니다.
-
-Authentication → URL Configuration
-
-- Site URL 과 Redirect URLs 에 배포 주소를 넣습니다.
-
-## 3. 실행
-
-`setup.bat` 한 번 → 이후로는 `start.bat`.
-`.env.local` 은 이미 채워져 있습니다.
-
-## 4. 배포
-
-`git-upload.bat` (처음) / `git-push.bat` (이후).
-Vercel 프로젝트 Settings → Environment Variables 에
-`.env.local` 의 두 줄을 똑같이 등록해야 합니다.
-
-## 쓰는 순서
-
-1. 선생님 탭으로 가입 후 로그인
-2. 학생관리 탭에서 엑셀(학번 열)로 명단 올리기
-3. 학생에게 학번 알려주기 — 첫 비밀번호는 0000
-4. 출석부 탭 → QR 출결 → 교실 화면에 띄우기
-5. 학생이 휴대폰 카메라로 QR 촬영
+1. Supabase SQL Editor 에서 `supabase/setup_all.sql` 을 실행합니다
+2. Authentication → Providers → Email 에서 **Confirm email 을 끕니다** (학생 계정은 실제 메일 주소가 아닙니다)
+3. Vercel 프로젝트 Settings → Environment Variables 에 `.env.local` 의 세 줄을 등록합니다
+4. 실행: `setup.bat` 한 번 → 이후 `start.bat`. 배포: `git-push.bat`
 
 ## 구조
 
 ```
-app/page.jsx            로그인 후 역할에 따라 화면 분기
-app/checkin/page.jsx    QR 을 찍으면 열리는 출석 처리 화면
-components/AuthGate     학생(학번) / 선생님(이메일) 로그인
-components/AttendanceApp 교사 화면 + QR 모달
-components/StudentApp   학생 화면 + 비밀번호 변경
-lib/db.js               모든 조회·저장
-lib/codes.js            화면 코드 ↔ DB status·reason
+app/page.jsx              로그인 후 역할에 따라 관리자 화면 / 내 정보 화면
+components/AuthGate       학생(학번) / 선생님(아이디) 로그인
+components/MasterApp      관리자: 선생님·학생 계정 관리
+components/AccountHome    선생님·학생: 내 정보, 비밀번호 변경, 바로가기
+lib/db.js                 모든 조회·저장
 ```
 
 ## 반편성
@@ -98,9 +77,3 @@ components/notes/NotesApp.jsx  화면 (메모 + 첨부 파일)
 lib/db.js                      listNotes / createNote / updateNote / deleteNote / amIStaff
                                listNoteFiles / uploadNoteFile / deleteNoteFile / noteFileUrl
 ```
-
-## 아직 안 된 것
-
-- 엑셀 내보내기 버튼 (화면만 있고 동작 없음)
-- 비밀번호 분실 시 담임이 초기화하는 기능
-- 세션 마감

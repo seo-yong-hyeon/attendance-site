@@ -4,10 +4,10 @@ import { useState } from "react";
 import { KeyRound, X } from "lucide-react";
 import * as db from "../lib/db";
 
-// 선생님/관리자 계정용 비밀번호 변경 버튼 + 모달.
-// 학생 쪽 숫자 PIN(components/StudentApp.jsx 의 PinForm)과 달리
-// 아무 문자나 쓸 수 있고 최소 8자를 요구합니다 (선생님 계정 생성 규칙과 동일).
-export default function PasswordChangeButton({ className }) {
+// 비밀번호 변경 버튼 + 모달.
+// 선생님·관리자: 아무 문자나 8자 이상 (선생님 계정 생성 규칙과 같음)
+// 학생(numeric): 숫자 6자리 이상 (첫 비밀번호 000000 과 같은 형식)
+export default function PasswordChangeButton({ className, numeric = false }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -20,12 +20,15 @@ export default function PasswordChangeButton({ className }) {
       >
         <KeyRound size={14} /> 비밀번호 변경
       </button>
-      {open && <Modal onClose={() => setOpen(false)} />}
+      {open && <Modal numeric={numeric} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function Modal({ onClose }) {
+function Modal({ numeric, onClose }) {
+  const min = numeric ? 6 : 8;
+  const clean = (v) => (numeric ? v.replace(/D/g, "") : v);
+  const fieldProps = numeric ? { inputMode: "numeric", maxLength: 8 } : {};
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [msg, setMsg] = useState("");
@@ -34,7 +37,7 @@ function Modal({ onClose }) {
 
   async function submit() {
     if (pw !== pw2) return setMsg("두 번 입력한 비밀번호가 다릅니다.");
-    if (pw.length < 8) return setMsg("비밀번호는 8자 이상이어야 합니다.");
+    if (pw.length < min) return setMsg(numeric ? "비밀번호는 숫자 6자리 이상이어야 합니다." : "비밀번호는 8자 이상이어야 합니다.");
     setBusy(true);
     setMsg("");
     try {
@@ -74,21 +77,23 @@ function Modal({ onClose }) {
             <input
               type="password"
               value={pw}
-              onChange={(e) => setPw(e.target.value)}
-              placeholder="새 비밀번호 (8자 이상)"
+              onChange={(e) => setPw(clean(e.target.value))}
+              placeholder={numeric ? "새 비밀번호 (숫자 6자리 이상)" : "새 비밀번호 (8자 이상)"}
+              {...fieldProps}
               className="mb-2 w-full rounded border border-slate-200 px-3 py-2 text-sm"
             />
             <input
               type="password"
               value={pw2}
-              onChange={(e) => setPw2(e.target.value)}
+              onChange={(e) => setPw2(clean(e.target.value))}
+              {...fieldProps}
               onKeyDown={(e) => e.key === "Enter" && submit()}
               placeholder="한 번 더"
               className="mb-2 w-full rounded border border-slate-200 px-3 py-2 text-sm"
             />
             <button
               onClick={submit}
-              disabled={busy || pw.length < 8 || pw2.length < 8}
+              disabled={busy || pw.length < min || pw2.length < min}
               className="w-full rounded bg-slate-800 py-2 text-sm font-medium text-white disabled:bg-slate-200 disabled:text-slate-400"
             >
               {busy ? "바꾸는 중…" : "바꾸기"}

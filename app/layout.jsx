@@ -3,7 +3,7 @@ import SiteHeader from "../components/SiteHeader";
 
 export const metadata = {
   title: "Weed",
-  description: "자동출결 · 실습 코딩 · 반편성",
+  description: "실습 코딩 · 공유 메모 · 반편성 · 화면 모니터",
 };
 
 export default function RootLayout({ children }) {

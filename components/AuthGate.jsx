@@ -87,7 +87,7 @@ function StudentLogin() {
 
     try {
       if (!(await studentExists(code.trim()))) {
-        throw new Error("등록되지 않은 학번입니다. 담임 선생님께 문의하세요.");
+        throw new Error("등록되지 않은 학번입니다. 선생님께 문의하세요.");
       }
 
       const { error } = await supabase.auth.signInWithPassword({
@@ -190,7 +190,7 @@ function TeacherLogin() {
       {msg && <p className="mt-3 text-sm text-rose-600">{msg}</p>}
 
       <p className="mt-4 text-xs leading-relaxed text-slate-400">
-        선생님 계정은 관리자가 직접 만듭니다.
+        선생님 계정은 관리자가 직접 만듭니다. 관리자도 여기서 로그인합니다.
         예전에 이메일로 만드신 계정이 있으면 이메일을 그대로 넣으셔도 됩니다.
       </p>
     </>
