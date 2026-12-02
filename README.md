@@ -1,4 +1,4 @@
-# Weed
+# comedu
 
 학교 수업용 사이트: 로그인, 실습 코딩, 반편성, 화면 모니터, 공유 메모. Next.js + Supabase.
 
