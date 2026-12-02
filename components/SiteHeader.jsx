@@ -25,10 +25,10 @@ export default function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-sm font-bold text-white">
-            세
+            W
           </span>
           <span className="text-[17px] font-extrabold tracking-tight text-slate-900">
-            세연중학교
+            Weed
           </span>
         </Link>
 

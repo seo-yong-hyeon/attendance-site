@@ -2,7 +2,7 @@ import PageHero from "../../components/PageHero";
 import CodingFrame from "../../components/CodingFrame";
 
 export const metadata = {
-  title: "실습 코딩 - 세연중학교",
+  title: "실습 코딩 - Weed",
 };
 
 export default function CodingPage() {

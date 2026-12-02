@@ -2,7 +2,7 @@ import PageHero from "../../components/PageHero";
 import PlacementApp from "../../components/placement/PlacementApp";
 
 export const metadata = {
-  title: "반편성 - 세연중학교",
+  title: "반편성 - Weed",
 };
 
 export default function PlacementPage() {

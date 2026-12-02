@@ -2,7 +2,7 @@ import "./globals.css";
 import SiteHeader from "../components/SiteHeader";
 
 export const metadata = {
-  title: "세연중학교",
+  title: "Weed",
   description: "자동출결 · 실습 코딩 · 반편성",
 };
 

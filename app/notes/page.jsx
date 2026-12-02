@@ -2,7 +2,7 @@ import PageHero from "../../components/PageHero";
 import NotesApp from "../../components/notes/NotesApp";
 
 export const metadata = {
-  title: "공유 메모 - 세연중학교",
+  title: "공유 메모 - Weed",
 };
 
 export default function NotesPage() {

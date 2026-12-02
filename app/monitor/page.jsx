@@ -3,7 +3,7 @@ import MonitorApp from "../../components/monitor/MonitorApp";
 import InstallGuide from "../../components/monitor/InstallGuide";
 
 export const metadata = {
-  title: "화면 모니터 - 세연중학교",
+  title: "화면 모니터 - Weed",
 };
 
 export default function MonitorPage() {
