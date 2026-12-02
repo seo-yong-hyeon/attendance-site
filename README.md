@@ -84,6 +84,19 @@ components/monitor/classroom.js    실시간 채널 + WebRTC 연결 관리
 components/monitor/crypto.js       교실 키, 연결 코드, 연결 요청 서명
 ```
 
+## 공유 메모
+
+`/notes` 탭. 선생님이 쓴 코드·메모를 학생이 로그인 없이 보고 복사합니다.
+
+- 선생님(자동출결 탭에서 로그인한 계정)만 만들고 고치고 지웁니다. 쓰는 대로 자동 저장됩니다
+- 학생 화면은 새로고침 없이 바로 바뀝니다 (Supabase Realtime)
+- 처음 한 번 Supabase SQL Editor 에서 `supabase/migrations/006_shared_notes.sql` 을 실행해야 합니다
+
+```
+components/notes/NotesApp.jsx  화면
+lib/db.js                      listNotes / createNote / updateNote / deleteNote / amIStaff
+```
+
 ## 아직 안 된 것
 
 - 엑셀 내보내기 버튼 (화면만 있고 동작 없음)

@@ -4,6 +4,7 @@ const TINTS = {
   pink: "bg-pink-100",
   violet: "bg-violet-100",
   green: "bg-emerald-100",
+  amber: "bg-amber-100",
 };
 
 const WIDTHS = {

@@ -9,6 +9,7 @@ export const SITE_TABS = [
   { href: "/coding", label: "실습 코딩" },
   { href: "/placement", label: "반편성" },
   { href: "/monitor", label: "화면 모니터" },
+  { href: "/notes", label: "공유 메모" },
 ];
 
 function isActive(pathname, href) {
