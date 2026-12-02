@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, Download, Paperclip, Plus, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import * as db from "../../lib/db";
 
@@ -17,6 +17,7 @@ export default function NotesApp() {
   const [staff, setStaff] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [saveState, setSaveState] = useState(""); // "", "저장 중…", "저장됨", "저장 실패"
+  const [files, setFiles] = useState(null); // 첨부 파일. null = 007 SQL 을 아직 안 돌려서 쓸 수 없음
   const dirty = useRef(new Set()); // 아직 저장 안 된 메모 id (실시간 변경이 덮어쓰지 않게)
   const timers = useRef({});
 
@@ -35,6 +36,10 @@ export default function NotesApp() {
         )
       );
 
+    db.listNoteFiles()
+      .then(setFiles)
+      .catch(() => setFiles(null));
+
     const refreshStaff = () => db.amIStaff().then(setStaff);
     refreshStaff();
     const { data: sub } = supabase.auth.onAuthStateChange(() => refreshStaff());
@@ -43,6 +48,7 @@ export default function NotesApp() {
     const channel = supabase
       .channel(`shared_notes:${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "shared_notes" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "note_files" }, onFileChange)
       .subscribe();
 
     return () => {
@@ -50,6 +56,19 @@ export default function NotesApp() {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  function onFileChange({ eventType, new: row, old }) {
+    if (eventType === "DELETE") removeFile(old.id);
+    else addFile(row);
+  }
+
+  function addFile(row) {
+    setFiles((prev) => (!prev || prev.some((f) => f.id === row.id) ? prev : [...prev, row]));
+  }
+
+  function removeFile(id) {
+    setFiles((prev) => prev && prev.filter((f) => f.id !== id));
+  }
 
   function onChange({ eventType, new: row, old }) {
     setNotes((prev) => {
@@ -108,6 +127,7 @@ export default function NotesApp() {
     if (!confirm(`'${note.title}' 메모를 지울까요? 되돌릴 수 없습니다.`)) return;
     try {
       await db.deleteNote(note.id);
+      setFiles((prev) => prev && prev.filter((f) => f.note_id !== note.id));
       const rest = notes.filter((n) => n.id !== note.id);
       setNotes(rest);
       select(rest[0]?.id || null);
@@ -152,14 +172,26 @@ export default function NotesApp() {
 
       <div className="min-w-0 flex-1 p-4 sm:p-5">
         {note ? (
-          <NoteView
-            key={note.id}
-            note={note}
-            staff={staff}
-            saveState={saveState}
-            onEdit={(fields) => edit(note.id, fields)}
-            onDelete={() => removeNote(note)}
-          />
+          <>
+            <NoteView
+              key={note.id}
+              note={note}
+              staff={staff}
+              saveState={saveState}
+              onEdit={(fields) => edit(note.id, fields)}
+              onDelete={() => removeNote(note)}
+            />
+            {files && (
+              <Attachments
+                key={`files-${note.id}`}
+                noteId={note.id}
+                files={files.filter((f) => f.note_id === note.id)}
+                staff={staff}
+                onAdded={addFile}
+                onRemoved={removeFile}
+              />
+            )}
+          </>
         ) : (
           <p className="py-16 text-center text-sm text-slate-400">
             {staff ? "왼쪽에서 새 메모를 만들어 주세요." : "선생님이 메모를 올리면 여기에 보입니다."}
@@ -244,4 +276,115 @@ function NoteView({ note, staff, saveState, onEdit, onDelete }) {
       )}
     </>
   );
+}
+
+// 메모에 딸린 파일. 선생님은 올리고(버튼·끌어다 놓기) 지우고, 학생은 눌러서 내려받습니다.
+function Attachments({ noteId, files, staff, onAdded, onRemoved }) {
+  const [busy, setBusy] = useState("");
+  const [over, setOver] = useState(false);
+  const input = useRef(null);
+
+  async function upload(list) {
+    for (const file of list) {
+      setBusy(`${file.name} 올리는 중…`);
+      try {
+        onAdded(await db.uploadNoteFile(noteId, file));
+      } catch (e) {
+        alert("올리지 못했습니다: " + (e?.message || e));
+      }
+    }
+    setBusy("");
+  }
+
+  async function remove(file) {
+    if (!confirm(`'${file.name}' 파일을 지울까요?`)) return;
+    try {
+      await db.deleteNoteFile(file);
+      onRemoved(file.id);
+    } catch (e) {
+      alert("지우지 못했습니다: " + (e?.message || e));
+    }
+  }
+
+  if (!staff && files.length === 0) return null;
+
+  const drop = staff
+    ? {
+        onDragOver: (e) => {
+          e.preventDefault();
+          setOver(true);
+        },
+        onDragLeave: () => setOver(false),
+        onDrop: (e) => {
+          e.preventDefault();
+          setOver(false);
+          upload([...e.dataTransfer.files]);
+        },
+      }
+    : {};
+
+  return (
+    <div
+      {...drop}
+      className={`mt-4 rounded-2xl border-2 border-dashed p-3 transition ${
+        over ? "border-amber-400 bg-amber-50" : staff ? "border-slate-200" : "border-transparent bg-slate-50"
+      }`}
+    >
+      <div className="mb-2 flex items-center gap-2 px-1 text-sm font-semibold text-slate-700">
+        <Paperclip size={15} /> 첨부 파일 {files.length > 0 && <span className="text-slate-400">{files.length}</span>}
+        {staff && (
+          <>
+            <button
+              onClick={() => input.current?.click()}
+              disabled={!!busy}
+              className="ml-auto flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+            >
+              <Upload size={14} /> 파일 올리기
+            </button>
+            <input
+              ref={input}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                upload([...e.target.files]);
+                e.target.value = "";
+              }}
+            />
+          </>
+        )}
+      </div>
+
+      {files.length > 0 && (
+        <ul className="space-y-1">
+          {files.map((f) => (
+            <li key={f.id} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm">
+              <a href={db.noteFileUrl(f)} className="flex min-w-0 flex-1 items-center gap-2 text-slate-800 hover:text-amber-700">
+                <Download size={15} className="shrink-0 text-slate-400" />
+                <span className="truncate">{f.name}</span>
+              </a>
+              <span className="shrink-0 text-xs text-slate-400">{formatSize(f.size)}</span>
+              {staff && (
+                <button onClick={() => remove(f)} className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" title="파일 지우기">
+                  <X size={14} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {staff && (
+        <p className="px-1 pt-1 text-xs text-slate-400">
+          {busy || "여기에 파일을 끌어다 놓아도 됩니다. 파일당 20MB 까지, 누구나 내려받을 수 있습니다."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function formatSize(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }

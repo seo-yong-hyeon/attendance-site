@@ -90,11 +90,13 @@ components/monitor/crypto.js       교실 키, 연결 코드, 연결 요청 서�
 
 - 선생님(자동출결 탭에서 로그인한 계정)만 만들고 고치고 지웁니다. 쓰는 대로 자동 저장됩니다
 - 학생 화면은 새로고침 없이 바로 바뀝니다 (Supabase Realtime)
-- 처음 한 번 Supabase SQL Editor 에서 `supabase/migrations/006_shared_notes.sql` 을 실행해야 합니다
+- 메모마다 파일을 첨부할 수 있습니다 (파일당 20MB, Storage 의 공개 버킷 `note-files`). 누구나 내려받을 수 있으니 개인정보가 든 파일은 올리지 않습니다
+- 처음 한 번 Supabase SQL Editor 에서 `supabase/migrations/006_shared_notes.sql`, `007_note_files.sql` 을 순서대로 실행해야 합니다
 
 ```
-components/notes/NotesApp.jsx  화면
+components/notes/NotesApp.jsx  화면 (메모 + 첨부 파일)
 lib/db.js                      listNotes / createNote / updateNote / deleteNote / amIStaff
+                               listNoteFiles / uploadNoteFile / deleteNoteFile / noteFileUrl
 ```
 
 ## 아직 안 된 것
