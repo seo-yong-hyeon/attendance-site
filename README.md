@@ -98,5 +98,6 @@ lib/db.js                      listNotes / createNote / updateNote / deleteNote 
   - 문제는 `components/games/typing/content.js` (치는 글자는 영어만, 들여쓰기는 공백 4칸)
   - 틀린 글자는 맞게 칠 때까지 넘어가지 않고, Enter 를 치면 다음 줄 들여쓰기는 자동
   - 한글 입력 상태로 치면 한/영 키 안내를 띄움
-  - 개인 최고 기록은 이 브라우저에만 저장 (정확도 90% 이상일 때만)
+  - 기호 연습은 단계별(괄호 → 끝맺음 → 계산 → 비교·논리 → 특수 → 코드 조각) 자리 연습: 한 글자씩 크게, 화면 키보드에 다음 키·Shift·손가락 표시 (`Keyboard.jsx`, `SymbolDrill.jsx`)
+  - 개인 최고 기록과 단계 통과는 이 브라우저에만 저장 (정확도 90% 이상일 때만)
 

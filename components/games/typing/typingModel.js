@@ -1,5 +1,5 @@
 // 코딩 타자연습의 문제 만들기·점수 계산·기록 저장 (화면과 상관없는 순수 함수).
-import { LINES, PROGRAMS, SYMBOLS } from "./content";
+import { LINES, PROGRAMS } from "./content";
 
 const TIMED_SECONDS = 60;
 export { TIMED_SECONDS };
@@ -15,16 +15,7 @@ function shuffle(arr) {
 
 // 한 판의 문제. { title, text } — text 의 "\n" 은 Enter 로 친다.
 export function makeRound(lang, mode, lastTitle = null) {
-  if (mode === "symbols") {
-    // 기호 묶음을 섞어 한 줄에 8개씩 5줄
-    const lines = [];
-    for (let l = 0; l < 5; l++) {
-      const picks = [];
-      for (let k = 0; k < 8; k++) picks.push(SYMBOLS[lang][Math.floor(Math.random() * SYMBOLS[lang].length)]);
-      lines.push(picks.join(" "));
-    }
-    return { title: "기호 연습", text: lines.join("\n") };
-  }
+  // 기호 연습은 단계별 화면(SymbolDrill.jsx)에서 따로 만든다
   if (mode === "lines") {
     return { title: "한 줄 코드 10개", text: shuffle(LINES[lang]).slice(0, 10).join("\n") };
   }

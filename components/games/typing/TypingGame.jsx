@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Keyboard, RotateCcw, Trophy } from "lucide-react";
-import { LANGS, MODES } from "./content";
+import { ArrowLeft, Keyboard as KeyboardIcon, RotateCcw, Trophy } from "lucide-react";
+import { LANGS, MODES, SYMBOL_STAGES } from "./content";
+import SymbolDrill, { loadStageRecords } from "./SymbolDrill";
+import Keyboard from "./Keyboard";
 import {
-  KEY_ROWS,
   TIMED_SECONDS,
   charLabel,
   loadBest,
@@ -37,7 +38,8 @@ function newGame(lang, mode, lastTitle) {
 export default function TypingGame() {
   const [lang, setLang] = useState("python");
   const [mode, setMode] = useState("lines");
-  const [phase, setPhase] = useState("menu"); // menu | play | result
+  const [phase, setPhase] = useState("menu"); // menu | play | drill | result
+  const [drill, setDrill] = useState({ stage: 0, info: null }); // 기호 연습 단계와 마지막 결과 정보
   const [game, setGame] = useState(null);
   const [result, setResult] = useState(null);
   const [now, setNow] = useState(Date.now());
@@ -58,6 +60,7 @@ export default function TypingGame() {
   useEffect(() => {
     const b = {};
     Object.keys(MODES).forEach((m) => (b[m] = loadBest(lang, m)));
+    b.symbolStages = loadStageRecords(lang);
     setBests(b);
   }, [lang, phase]);
 
@@ -67,7 +70,27 @@ export default function TypingGame() {
     } catch {}
   }
 
+  // 기호 연습은 단계별 자리 연습 화면으로 간다. stage 를 안 주면 아직 통과 못 한 첫 단계부터.
+  function startDrill(stage) {
+    setMode("symbols");
+    savePrefs(lang, "symbols");
+    if (stage == null) {
+      const recs = loadStageRecords(lang);
+      stage = Math.max(0, recs.findIndex((r) => !r));
+    }
+    setDrill({ stage, info: null });
+    setResult(null);
+    setPhase("drill");
+  }
+
+  function setDrillRound(stage) {
+    setDrill((d) => ({ stage, info: null, round: (d.round || 0) + 1 }));
+    setResult(null);
+    setPhase("drill");
+  }
+
   function start(m = mode) {
+    if (m === "symbols") return startDrill();
     setMode(m);
     savePrefs(lang, m);
     setGame(newGame(lang, m, game?.title));
@@ -204,8 +227,31 @@ export default function TypingGame() {
         />
       )}
 
+      {phase === "drill" && (
+        <SymbolDrill
+          key={`${lang}-${drill.stage}-${drill.round || 0}`}
+          lang={lang}
+          startStage={drill.stage}
+          onBack={() => setPhase("menu")}
+          onFinish={(r, info) => {
+            setResult(r);
+            setDrill({ stage: info.stage, info });
+            setPhase("result");
+          }}
+        />
+      )}
+
       {phase === "result" && result && (
-        <Result result={result} lang={lang} mode={mode} best={bests[mode]} onAgain={() => start(mode)} onMenu={() => setPhase("menu")} />
+        <Result
+          result={result}
+          lang={lang}
+          mode={mode}
+          best={bests[mode]}
+          drill={mode === "symbols" ? drill.info : null}
+          onAgain={() => (mode === "symbols" ? setDrillRound(drill.info.stage) : start(mode))}
+          onNext={mode === "symbols" && drill.info?.passed && drill.info?.hasNext ? () => setDrillRound(drill.info.stage + 1) : null}
+          onMenu={() => setPhase("menu")}
+        />
       )}
     </div>
   );
@@ -218,7 +264,7 @@ function Menu({ lang, onLang, mode, bests, onStart }) {
     <div className="rounded-3xl bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.08)] sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-          <Keyboard size={20} className="text-indigo-500" /> 연습할 언어와 모드를 고르세요
+          <KeyboardIcon size={20} className="text-indigo-500" /> 연습할 언어와 모드를 고르세요
         </h2>
         <div className="flex rounded-xl bg-slate-100 p-1">
           {Object.entries(LANGS).map(([key, l]) => (
@@ -249,11 +295,17 @@ function Menu({ lang, onLang, mode, bests, onStart }) {
                 <span className="mr-1.5">{m.emoji}</span>
                 {m.label}
               </span>
-              {bests[key] && (
-                <span className="flex items-center gap-1 text-xs font-medium text-amber-600">
-                  <Trophy size={13} /> {bests[key].cpm}타
-                </span>
-              )}
+              {key === "symbols"
+                ? bests.symbolStages?.some(Boolean) && (
+                    <span className="text-xs font-medium text-emerald-600">
+                      {bests.symbolStages.filter(Boolean).length} / {SYMBOL_STAGES.length} 단계 통과
+                    </span>
+                  )
+                : bests[key] && (
+                    <span className="flex items-center gap-1 text-xs font-medium text-amber-600">
+                      <Trophy size={13} /> {bests[key].cpm}타
+                    </span>
+                  )}
             </div>
             <p className="mt-1 text-sm leading-6 text-slate-500">{m.desc}</p>
           </button>
@@ -395,9 +447,8 @@ function Stat({ label, value, highlight }) {
 
 /* ── 결과 화면 ─────────────────────────────────────── */
 
-function Result({ result, lang, mode, best, onAgain, onMenu }) {
+function Result({ result, lang, mode, best, drill, onAgain, onNext, onMenu }) {
   const byKey = mistakesByKey(result.byChar);
-  const max = Math.max(1, ...Object.values(byKey));
   const worst = Object.entries(result.byChar)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6);
@@ -405,20 +456,27 @@ function Result({ result, lang, mode, best, onAgain, onMenu }) {
   // Enter 로 다시 하기 (연습을 빨리 반복하도록)
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Enter") onAgain();
+      if (e.key === "Enter") (onNext || onAgain)();
       if (e.key === "Escape") onMenu();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onAgain, onMenu]);
+  }, [onAgain, onNext, onMenu]);
 
   return (
     <div className="rounded-3xl bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.08)] sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-slate-900">
-          {MODES[mode].emoji} {MODES[mode].label} 결과 <span className="text-sm font-normal text-slate-400">· {LANGS[lang].label}</span>
+          {MODES[mode].emoji} {MODES[mode].label}
+          {drill && ` ${drill.stage + 1}단계 · ${SYMBOL_STAGES[drill.stage].title}`} 결과{" "}
+          <span className="text-sm font-normal text-slate-400">· {LANGS[lang].label}</span>
         </h2>
-        {result.isBest && (
+        {drill && (
+          <span className={`rounded-full px-3 py-1 text-sm font-bold ${drill.passed ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+            {drill.passed ? "✓ 통과" : "정확도 90% 이상이면 통과"}
+          </span>
+        )}
+        {!drill && result.isBest && (
           <span className="flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-700">
             <Trophy size={15} /> 최고 기록!
           </span>
@@ -432,10 +490,12 @@ function Result({ result, lang, mode, best, onAgain, onMenu }) {
         <Big label="최대 콤보" value={result.maxCombo} />
       </div>
 
-      <p className="mt-2 text-xs text-slate-400">
-        {best && !result.isBest && `내 최고 기록: ${best.cpm}타 (정확도 ${best.accuracy}%) · `}
-        정확도 90% 이상일 때만 최고 기록으로 남습니다.
-      </p>
+      {!drill && (
+        <p className="mt-2 text-xs text-slate-400">
+          {best && !result.isBest && `내 최고 기록: ${best.cpm}타 (정확도 ${best.accuracy}%) · `}
+          정확도 90% 이상일 때만 최고 기록으로 남습니다.
+        </p>
+      )}
 
       <h3 className="mt-6 text-sm font-semibold text-slate-700">자주 틀린 키</h3>
       {worst.length === 0 ? (
@@ -449,13 +509,21 @@ function Result({ result, lang, mode, best, onAgain, onMenu }) {
               </span>
             ))}
           </div>
-          <Keyboardmap byKey={byKey} max={max} />
+          <Keyboard heat={byKey} fingers={false} className="mt-3 max-w-2xl" />
         </>
       )}
 
       <div className="mt-6 flex flex-wrap gap-2">
-        <button onClick={onAgain} className="rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-600">
-          한 번 더 (Enter)
+        {onNext && (
+          <button onClick={onNext} className="rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-600">
+            다음 단계 (Enter)
+          </button>
+        )}
+        <button
+          onClick={onAgain}
+          className={`rounded-xl px-5 py-2.5 text-sm font-semibold ${onNext ? "text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50" : "bg-indigo-500 text-white hover:bg-indigo-600"}`}
+        >
+          한 번 더{onNext ? "" : " (Enter)"}
         </button>
         <button onClick={onMenu} className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
           다른 모드 (Esc)
@@ -470,38 +538,6 @@ function Big({ label, value }) {
     <div className="rounded-2xl bg-slate-50 px-4 py-3">
       <p className="text-xs text-slate-500">{label}</p>
       <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{value}</p>
-    </div>
-  );
-}
-
-// 틀린 횟수만큼 키를 붉게 칠한 키보드
-function Keyboardmap({ byKey, max }) {
-  const tint = (n) =>
-    !n ? "bg-slate-50 text-slate-400" : n / max > 0.66 ? "bg-rose-500 text-white" : n / max > 0.33 ? "bg-rose-300 text-rose-900" : "bg-rose-100 text-rose-800";
-  return (
-    <div className="mt-3 inline-flex flex-col gap-1 rounded-2xl bg-white p-3 ring-1 ring-slate-100">
-      {KEY_ROWS.map((row, r) => (
-        <div key={r} className="flex gap-1" style={{ paddingLeft: r * 14 }}>
-          {row.map(([base, shift]) => (
-            <span
-              key={base}
-              title={byKey[base] ? `${byKey[base]}번 틀림` : ""}
-              className={`flex h-9 w-9 flex-col items-center justify-center rounded-md font-mono text-[11px] leading-3 ${tint(byKey[base])}`}
-            >
-              {/[a-z]/.test(base) ? <span className="text-sm">{shift}</span> : (
-                <>
-                  <span>{shift}</span>
-                  <span>{base}</span>
-                </>
-              )}
-            </span>
-          ))}
-        </div>
-      ))}
-      <div className="flex gap-1" style={{ paddingLeft: 70 }}>
-        <span className={`flex h-8 w-48 items-center justify-center rounded-md text-[11px] ${tint(byKey[" "])}`}>Space</span>
-        <span className={`flex h-8 w-16 items-center justify-center rounded-md text-[11px] ${tint(byKey["\n"])}`}>Enter</span>
-      </div>
     </div>
   );
 }
