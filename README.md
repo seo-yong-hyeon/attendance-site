@@ -101,3 +101,11 @@ lib/db.js                      listNotes / createNote / updateNote / deleteNote 
   - 기호 연습은 단계별(괄호 → 끝맺음 → 계산 → 비교·논리 → 특수 → 코드 조각) 자리 연습: 한 글자씩 크게, 화면 키보드에 다음 키·Shift·손가락 표시 (`Keyboard.jsx`, `SymbolDrill.jsx`)
   - 개인 최고 기록과 단계 통과는 이 브라우저에만 저장 (정확도 90% 이상일 때만)
 
+## 오늘의 급식·시간표
+
+로그인 화면 아래. 학교를 고르면(기본: 세연중학교) 그날 급식과 학년·반 시간표를 보여 줍니다. 고른 학교·학년·반은 브라우저에 기억합니다.
+
+- 자료는 교육청 NEIS 교육정보 개방 포털(open.neis.go.kr)에서 `/api/neis` 를 거쳐 가져옵니다 (1시간 캐시)
+- **인증키 `NEIS_API_KEY`** 가 없으면 NEIS 가 한 번에 5건만 줘서 시간표·반 목록이 잘립니다.
+  open.neis.go.kr 에서 무료로 발급받아 `.env.local` 과 Vercel Environment Variables 에 넣으세요
+

@@ -5,6 +5,7 @@ import AuthGate from "../components/AuthGate";
 import PageHero from "../components/PageHero";
 import AccountHome from "../components/AccountHome";
 import MasterApp from "../components/MasterApp";
+import SchoolInfo from "../components/schoolinfo/SchoolInfo";
 import { supabase } from "../lib/supabaseClient";
 import * as db from "../lib/db";
 
@@ -15,6 +16,8 @@ export default function Page() {
       <AuthGate>
         <Router />
       </AuthGate>
+      {/* 로그인 여부와 상관없이 보이는 오늘의 급식·시간표 */}
+      <SchoolInfo />
     </PageHero>
   );
 }
