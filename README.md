@@ -89,3 +89,14 @@ lib/db.js                      listNotes / createNote / updateNote / deleteNote 
 ## 사이트 아이콘·미리보기
 
 `app/icon.jsx`, `app/apple-icon.jsx`, `app/opengraph-image.jsx` 가 빌드할 때 그림을 만듭니다. 모양은 `lib/brandMark.jsx`.
+
+## 게임
+
+`/games` 탭. 게임 목록은 `components/games/games.js` 에 한 줄씩 추가합니다.
+
+- **코딩 타자연습** (`/games/typing`): Python·C, 기호 연습 / 한 줄 코드 / 코드 한 편 / 60초 도전
+  - 문제는 `components/games/typing/content.js` (치는 글자는 영어만, 들여쓰기는 공백 4칸)
+  - 틀린 글자는 맞게 칠 때까지 넘어가지 않고, Enter 를 치면 다음 줄 들여쓰기는 자동
+  - 한글 입력 상태로 치면 한/영 키 안내를 띄움
+  - 개인 최고 기록은 이 브라우저에만 저장 (정확도 90% 이상일 때만)
+
