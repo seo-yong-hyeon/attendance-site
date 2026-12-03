@@ -258,7 +258,9 @@ export async function exportConfirmationPdf({ grade, classData, history, schoolN
     let classY = 15;
     doc.setFontSize(12);
     const nextGradeNum = parseInt(grade.replace(/[^0-9]/g, ""), 10) + 1;
-    doc.text(`${label(schoolName)}${year}학년도 ${nextGradeNum}학년 ${classNum}반`, 14, classY);
+    // 학년 이름에 숫자가 없으면(예: "테스트") "NaN학년" 대신 학년을 빼고 적는다
+    const nextGradeText = Number.isNaN(nextGradeNum) ? "" : `${nextGradeNum}학년 `;
+    doc.text(`${label(schoolName)}${year}학년도 ${nextGradeText}${classNum}반`, 14, classY);
     classY += 7;
 
     const tableData = students.map((s) => [
@@ -324,7 +326,9 @@ export async function exportPublicPdf({ grade, classData, schoolName = "" }) {
     let classY = 15;
     doc.setFontSize(12);
     const nextGradeNum = parseInt(grade.replace(/[^0-9]/g, ""), 10) + 1;
-    doc.text(`${label(schoolName)}${year}학년도 ${nextGradeNum}학년 ${classNum}반`, 14, classY);
+    // 학년 이름에 숫자가 없으면(예: "테스트") "NaN학년" 대신 학년을 빼고 적는다
+    const nextGradeText = Number.isNaN(nextGradeNum) ? "" : `${nextGradeNum}학년 `;
+    doc.text(`${label(schoolName)}${year}학년도 ${nextGradeText}${classNum}반`, 14, classY);
     classY += 7;
 
     const tableData = students.map((s) => [

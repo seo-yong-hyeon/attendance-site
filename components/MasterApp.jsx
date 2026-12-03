@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LogOut, UserPlus, ShieldCheck, KeyRound, Users, GraduationCap } from "lucide-react";
+import { LogOut, UserPlus, ShieldCheck, KeyRound, Users, GraduationCap, Pencil, Trash2 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import * as db from "../lib/db";
 import PasswordChangeButton from "./PasswordChangeModal";
@@ -61,7 +61,40 @@ export default function MasterApp() {
 
 function Teachers({ data, reload }) {
   const [open, setOpen] = useState(false);
-  const className = (t) => data.classes.find((c) => c.teacher_id === t.id)?.name || "-";
+  const classOf = (t) => data.classes.find((c) => c.teacher_id === t.id);
+
+  async function rename(t) {
+    const cls = classOf(t);
+    if (!cls) return;
+    const name = prompt(`${t.name || t.login_id} 선생님 반의 새 이름`, cls.name);
+    if (name === null || name.trim() === cls.name) return;
+    try {
+      await db.renameClass(cls.id, name);
+      reload();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  async function remove(t) {
+    const who = `${t.name || ""}(${t.login_id})`;
+    if (!confirm(`${who} 선생님 계정을 지울까요?
+선생님의 반도 함께 지워지고, 되돌릴 수 없습니다.`)) return;
+    try {
+      let r = await db.deleteTeacherAccount(t.id);
+      if (r.needConfirm) {
+        if (!confirm(`이 선생님 반에 학생이 ${r.studentCount}명 있습니다.
+학생 계정까지 모두 지울까요? (되돌릴 수 없음)
+
+학생을 남기려면 [취소]를 누르고, 먼저 학생을 다른 반으로 옮겨 주세요.`)) return;
+        r = await db.deleteTeacherAccount(t.id, true);
+      }
+      alert(r.studentsRemoved ? `지웠습니다. (학생 ${r.studentsRemoved}명 포함)` : "지웠습니다.");
+      reload();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
 
   async function reset(t) {
     const pw = prompt(`${t.name || t.login_id} 선생님의 새 비밀번호 (8자 이상)`);
@@ -106,9 +139,17 @@ function Teachers({ data, reload }) {
               <tr key={t.id} className="border-b border-slate-100 last:border-0">
                 <td className="py-2.5 pr-2 font-medium">{t.login_id}</td>
                 <td className="py-2.5 pr-2 text-slate-600">{t.name || "-"}</td>
-                <td className="py-2.5 pr-2 text-slate-600">{className(t)}</td>
-                <td className="py-2.5 text-right">
+                <td className="py-2.5 pr-2 text-slate-600">
+                  {classOf(t)?.name || "-"}
+                  {classOf(t) && (
+                    <button onClick={() => rename(t)} className="ml-1 align-middle text-slate-400 hover:text-indigo-600" title="반 이름 바꾸기">
+                      <Pencil size={12} />
+                    </button>
+                  )}
+                </td>
+                <td className="whitespace-nowrap py-2.5 text-right">
                   <ResetButton onClick={() => reset(t)} />
+                  <DeleteButton onClick={() => remove(t)} />
                 </td>
               </tr>
             ))}
@@ -143,12 +184,18 @@ function NewTeacher({ onDone }) {
   return (
     <Form>
       <div className="grid gap-2 sm:grid-cols-2">
-        <Input value={f.loginId} onChange={set("loginId")} placeholder="아이디 (예: kim)" autoCapitalize="none" />
+        <Input
+          value={f.loginId}
+          onChange={(e) => setF({ ...f, loginId: e.target.value.toLowerCase().replace(/\s/g, "") })}
+          placeholder="아이디 (예: kim)"
+          autoCapitalize="none"
+        />
         <Input type="password" value={f.password} onChange={set("password")} placeholder="비밀번호 (8자 이상)" />
         <Input value={f.name} onChange={set("name")} placeholder="이름" />
         <Input value={f.className} onChange={set("className")} placeholder="반 이름 (예: 1학년 3반)" />
       </div>
-      <FormButtons busy={busy} disabled={!f.loginId || f.password.length < 8} onSubmit={submit} onCancel={onDone} />
+      <p className="mt-2 text-xs text-slate-400">아이디: 영문 소문자로 시작, 영문 소문자·숫자·. _ - 로 3~20자</p>
+      <FormButtons busy={busy} disabled={!LOGIN_ID.test(f.loginId) || f.password.length < 8} onSubmit={submit} onCancel={onDone} />
       {msg && <p className="mt-2 text-sm text-rose-600">{msg}</p>}
     </Form>
   );
@@ -161,6 +208,17 @@ function Students({ data, reload }) {
   const byClass = data.classes
     .map((c) => ({ ...c, students: data.students.filter((s) => s.class_id === c.id) }))
     .filter((c) => c.students.length > 0);
+
+  async function remove(s) {
+    if (!confirm(`${s.student_code} ${s.name || ""} 학생 계정을 지울까요?
+이 학번으로 더는 로그인할 수 없고, 되돌릴 수 없습니다.`)) return;
+    try {
+      await db.deleteStudentAccount(s.id);
+      reload();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
 
   async function reset(s) {
     if (!confirm(`${s.student_code} ${s.name || ""} 학생의 비밀번호를 000000 으로 되돌릴까요?`)) return;
@@ -207,8 +265,9 @@ function Students({ data, reload }) {
                     <td className="w-20 py-2 pr-2 font-medium">{s.student_code}</td>
                     <td className="py-2 pr-2 text-slate-600">{s.name || "-"}</td>
                     <td className="py-2 pr-2 text-xs text-slate-400">{s.logged_in ? "로그인 해 봄" : "아직 로그인 안 함"}</td>
-                    <td className="py-2 text-right">
+                    <td className="whitespace-nowrap py-2 text-right">
                       <ResetButton onClick={() => reset(s)} />
+                      <DeleteButton onClick={() => remove(s)} />
                     </td>
                   </tr>
                 ))}
@@ -290,6 +349,9 @@ function NewStudents({ classes, onDone }) {
   );
 }
 
+// 서버(app/api/create-teacher)와 같은 규칙
+const LOGIN_ID = /^[a-z][a-z0-9._-]{2,19}$/;
+
 // ---------- 작은 부품 ----------
 
 function Card({ children }) {
@@ -323,6 +385,14 @@ function ResetButton({ onClick }) {
   return (
     <button onClick={onClick} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-900">
       <KeyRound size={13} /> 비밀번호 초기화
+    </button>
+  );
+}
+
+function DeleteButton({ onClick }) {
+  return (
+    <button onClick={onClick} className="ml-1 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="계정 삭제">
+      <Trash2 size={13} /> 삭제
     </button>
   );
 }

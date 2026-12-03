@@ -5,17 +5,20 @@
 ## 로그인과 계정
 
 첫 화면(로그인 탭)에서 학생은 학번, 선생님·관리자는 아이디로 로그인합니다.
-예전 자동출결(조회·종례, QR 출결) 기능은 없앴습니다. DB 의 출결 표와 자료는 그대로 남아 있습니다.
+예전 자동출결(조회·종례, QR 출결) 기능은 없앴습니다. 서버의 출결 표는 `supabase/migrations/008_remove_attendance.sql` 로 지웁니다 (지우기 전 자료는 `backup/` 에 받아 둠, git 에는 올리지 않음).
 
 | 역할 | 로그인 | 로그인한 뒤 |
 |---|---|---|
-| 관리자 | 선생님 탭, 아이디 `admin` | 선생님·학생 계정 만들기, 비밀번호 초기화 |
+| 관리자 | 선생님 탭, 아이디 `admin` | 선생님·학생 계정 만들기·지우기, 반 이름 바꾸기, 비밀번호 초기화 |
 | 선생님 | 선생님 탭, 관리자가 만든 아이디 | 내 정보, 비밀번호 변경, 공유 메모 쓰기 |
 | 학생 | 학생 탭, 학번 (첫 비밀번호 000000) | 내 정보, 비밀번호 변경 |
 
 - 학생 계정은 관리자 화면의 "학생 추가" 에 `1101 홍길동` 처럼 한 줄에 한 명씩 붙여넣어 만듭니다
 - 선생님을 추가하면 그 선생님의 반이 함께 만들어지고, 학생은 그 반 중 하나에 넣습니다
-- 계정 생성·비밀번호 초기화는 서버(API Route)에서 secret 키로만 합니다 (`app/api/*`)
+- 계정 생성·삭제·비밀번호 초기화는 서버(API Route)에서 secret 키로만 합니다 (`app/api/*`)
+- 선생님을 지울 때 그 반에 학생이 있으면 한 번 더 묻고, 확인하면 학생 계정까지 함께 지웁니다
+- 선생님 아이디는 영문 소문자로 시작하는 영문 소문자·숫자·`. _ -` 3~20자입니다
+- 관리자나 선생님 비밀번호를 잊으면 이 PC 에서 `node scripts/set-password.js [아이디]`
 
 ## 처음 설치
 
@@ -77,3 +80,12 @@ components/notes/NotesApp.jsx  화면 (메모 + 첨부 파일)
 lib/db.js                      listNotes / createNote / updateNote / deleteNote / amIStaff
                                listNoteFiles / uploadNoteFile / deleteNoteFile / noteFileUrl
 ```
+
+## 반편성 PDF 글꼴
+
+`public/placement/nuclass_font.js` 는 Noto Sans KR 보통·굵게를 한글 완성형·영문·기호만 남겨 줄인 파일입니다 (22MB → 6.7MB).
+글자를 더 넣어야 하면 `scripts/shrink_font.py` 의 UNICODES 를 고쳐 원본 글꼴 파일에서 다시 만듭니다 (fonttools 필요).
+
+## 사이트 아이콘·미리보기
+
+`app/icon.jsx`, `app/apple-icon.jsx`, `app/opengraph-image.jsx` 가 빌드할 때 그림을 만듭니다. 모양은 `lib/brandMark.jsx`.

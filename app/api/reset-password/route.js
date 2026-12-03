@@ -1,6 +1,5 @@
-import { requireRole, fail } from "../../../lib/serverSupabase";
+import { requireRole, fail, findUserIdByEmail, studentEmail } from "../../../lib/serverSupabase";
 
-const STUDENT_DOMAIN = "class.local";
 const DEFAULT_PIN = "000000";
 
 // 마스터가 비밀번호를 잊은 계정의 비밀번호를 바꿔 줍니다.
@@ -18,7 +17,7 @@ export async function POST(req) {
 
   if (body.kind === "student") {
     const code = String(body.code || "").trim();
-    const uid = await findUserId(admin, `s${code}@${STUDENT_DOMAIN}`);
+    const uid = await findUserIdByEmail(admin, studentEmail(code));
     if (!uid) return fail("이 학번의 계정을 찾을 수 없습니다.");
     const { error } = await admin.auth.admin.updateUserById(uid, { password: DEFAULT_PIN });
     if (error) return fail(error.message);
@@ -35,15 +34,4 @@ export async function POST(req) {
   }
 
   return fail("잘못된 요청입니다.");
-}
-
-async function findUserId(admin, email) {
-  for (let page = 1; page <= 20; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw error;
-    const u = data.users.find((x) => x.email === email);
-    if (u) return u.id;
-    if (data.users.length < 200) return null;
-  }
-  return null;
 }
