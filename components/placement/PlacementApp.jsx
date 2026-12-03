@@ -11,6 +11,7 @@ import {
   Redo2,
   RotateCcw,
   Save,
+  Search,
   Trash2,
   Upload,
   X,
@@ -38,6 +39,7 @@ import {
   loadBoardFromStorage,
   loadExcelRoster,
   loadRecentGrades,
+  loadSchoolName,
   loadSeparationGroups,
   loadSeparationTeams,
   loadViewOptions,
@@ -45,11 +47,14 @@ import {
   saveBoardToStorage,
   saveExcelRoster,
   saveRecentGrade,
+  saveSchoolName,
   saveSeparationGroups,
   saveSeparationTeams,
   saveViewOptions,
+  matchesSearch,
   slimExcelRoster,
   sortClassDataByName,
+  studentKey,
 } from "./placementModel";
 
 const SESSION_KEY = "placement_session_grade";
@@ -134,6 +139,11 @@ function PlacementDashboard({ grade, onChangeGrade }) {
   const [sampleModalOpen, setSampleModalOpen] = useState(false);
   // 작업 화면에서 "파일 다시 올리기"를 눌렀을 때 업로드 화면을 다시 보여 준다
   const [reuploading, setReuploading] = useState(false);
+  // 브라우저 저장이 실패하면 계속 경고한다 (다음 저장이 성공하면 사라짐)
+  const [saveFailed, setSaveFailed] = useState(false);
+  // PDF·엑셀 제목과 파일 이름에 들어가는 학교 이름 (이 브라우저에 저장)
+  const [schoolName, setSchoolName] = useState("");
+  const [search, setSearch] = useState("");
 
   const matchingMapsRef = useRef(null);
   const undoStackRef = useRef([]);
@@ -152,6 +162,8 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     setPdfLoaded(hasData);
     setExcelLoaded(hasData || !!roster);
     setReuploading(false);
+    setSearch("");
+    setSchoolName(loadSchoolName());
     setViewOptionsState(loadViewOptions(grade));
     setSeparationGroups(loadSeparationGroups(grade));
     setSeparationTeams(loadSeparationTeams(grade));
@@ -164,7 +176,7 @@ function PlacementDashboard({ grade, onChangeGrade }) {
 
   function persist(nextBoard) {
     setBoard(nextBoard);
-    saveBoardToStorage(grade, nextBoard);
+    setSaveFailed(!saveBoardToStorage(grade, nextBoard));
   }
 
   function pushUndoSnapshot() {
@@ -301,6 +313,8 @@ function PlacementDashboard({ grade, onChangeGrade }) {
       };
       persist(nextBoard);
 
+      if (!schoolName && data.schoolName) updateSchoolName(data.schoolName);
+
       const groups = data.separationGroups || [];
       const teams = data.separationTeams || [];
       setSeparationGroups(groups);
@@ -336,7 +350,7 @@ function PlacementDashboard({ grade, onChangeGrade }) {
       students[index] = { ...students[index], 특이사항: value };
       const next = { ...prev, classData: { ...prev.classData, [cls]: students } };
       clearTimeout(memoSaveTimer.current);
-      memoSaveTimer.current = setTimeout(() => saveBoardToStorage(grade, next), 300);
+      memoSaveTimer.current = setTimeout(() => setSaveFailed(!saveBoardToStorage(grade, next)), 300);
       return next;
     });
   }
@@ -368,8 +382,8 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     classData[second.cls] = secondArr;
 
     const changedStudents = new Set(board.changedStudents);
-    changedStudents.add(`${first.cls}-${firstArr[first.index].성명}`);
-    changedStudents.add(`${second.cls}-${secondArr[second.index].성명}`);
+    changedStudents.add(studentKey(firstArr[first.index]));
+    changedStudents.add(studentKey(secondArr[second.index]));
 
     const [, fromClass1] = first.cls.split("-");
     const [, fromClass2] = second.cls.split("-");
@@ -420,7 +434,7 @@ function PlacementDashboard({ grade, onChangeGrade }) {
       // 옮겨 간 반의 마지막 번호 다음을 준다 (원래 번호를 그대로 쓰면 겹칠 수 있음)
       clean.번호 = nextNumber(classData[targetClass]);
       classData[targetClass].push(clean);
-      movedStudents.add(`${targetClass}-${clean.성명}`);
+      movedStudents.add(studentKey(clean));
       const [, fromClassNum] = fromClass.split("-");
       const [, toClassNum] = targetClass.split("-");
       history.push(`(이동) ${fromClassNum}반 ${clean.성명} → ${toClassNum}반`);
@@ -513,7 +527,7 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     if (!classData) return;
     setBusy("PDF(확인용)를 만드는 중입니다...");
     try {
-      await exportConfirmationPdf({ grade, classData, history: board.history });
+      await exportConfirmationPdf({ grade, classData, history: board.history, schoolName });
     } catch (e) {
       console.error(e);
       alert("PDF 생성 중 오류가 발생했습니다.");
@@ -527,7 +541,7 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     if (!classData) return;
     setBusy("PDF(공지용)를 만드는 중입니다...");
     try {
-      await exportPublicPdf({ grade, classData });
+      await exportPublicPdf({ grade, classData, schoolName });
     } catch (e) {
       console.error(e);
       alert("PDF 생성 중 오류가 발생했습니다.");
@@ -538,11 +552,16 @@ function PlacementDashboard({ grade, onChangeGrade }) {
 
   function handleExportExcel() {
     const classData = prepareExport({ needIds: true });
-    if (classData) exportNeisExcel({ grade, classData });
+    if (classData) exportNeisExcel({ grade, classData, schoolName });
   }
 
   function handleBackup() {
-    backupToJson({ grade, board, separationGroups, separationTeams });
+    backupToJson({ grade, board, separationGroups, separationTeams, schoolName });
+  }
+
+  function updateSchoolName(name) {
+    setSchoolName(name);
+    saveSchoolName(name.trim());
   }
 
   function updateViewOptions(next) {
@@ -553,22 +572,22 @@ function PlacementDashboard({ grade, onChangeGrade }) {
   function addGroup(group) {
     const next = [...separationGroups, group];
     setSeparationGroups(next);
-    saveSeparationGroups(grade, next);
+    if (!saveSeparationGroups(grade, next)) setSaveFailed(true);
   }
   function deleteGroup(id) {
     const next = separationGroups.filter((g) => g.id !== id);
     setSeparationGroups(next);
-    saveSeparationGroups(grade, next);
+    if (!saveSeparationGroups(grade, next)) setSaveFailed(true);
   }
   function addTeam(team) {
     const next = [...separationTeams, team];
     setSeparationTeams(next);
-    saveSeparationTeams(grade, next);
+    if (!saveSeparationTeams(grade, next)) setSaveFailed(true);
   }
   function deleteTeam(id) {
     const next = separationTeams.filter((t) => t.id !== id);
     setSeparationTeams(next);
-    saveSeparationTeams(grade, next);
+    if (!saveSeparationTeams(grade, next)) setSaveFailed(true);
   }
 
   const violationsByClass = useMemo(
@@ -600,14 +619,49 @@ function PlacementDashboard({ grade, onChangeGrade }) {
   const showDashboard = excelLoaded && pdfLoaded && !reuploading;
   const missingIds = hasData ? countMissingUniqueIds(board.classData) : 0;
 
+  // 이름 검색 결과: [{ cls, index, student }]
+  const searchHits = [];
+  if (search.trim()) {
+    validClasses.forEach((cls) =>
+      (board.classData[cls] || []).forEach((student, index) => {
+        if (matchesSearch(student, search)) searchHits.push({ cls, index, student });
+      })
+    );
+  }
+
+  function jumpTo(hit) {
+    document.getElementById(`pl-${hit.cls}-${hit.index}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   return (
     <div className="space-y-3">
-      <p className="rounded bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
-        이 탭의 자료는 서버로 보내지 않고 이 브라우저에만 저장됩니다. 학년: <b>{grade}</b>{" "}
-        <button onClick={onChangeGrade} className="ml-2 underline">
-          학년 변경
-        </button>
-      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+        <span>
+          이 탭의 자료는 서버로 보내지 않고 이 브라우저에만 저장됩니다. 학년: <b>{grade}</b>{" "}
+          <button onClick={onChangeGrade} className="ml-2 underline">
+            학년 변경
+          </button>
+        </span>
+        <label className="flex items-center gap-1.5">
+          학교 이름
+          <input
+            value={schoolName}
+            onChange={(e) => updateSchoolName(e.target.value)}
+            placeholder="예: ○○중학교"
+            className={`w-36 rounded border px-2 py-0.5 text-xs text-slate-800 ${
+              schoolName.trim() ? "border-amber-200 bg-white" : "border-amber-400 bg-white ring-2 ring-amber-200"
+            }`}
+          />
+          {!schoolName.trim() && <span className="text-amber-700">PDF·엑셀 제목에 들어갑니다</span>}
+        </label>
+      </div>
+
+      {saveFailed && (
+        <p className="flex items-center gap-2 rounded bg-rose-600 px-3 py-2 text-sm font-medium text-white">
+          <AlertTriangle size={16} />
+          브라우저 저장 공간이 부족해 마지막 작업을 저장하지 못했습니다. 창을 닫기 전에 "백업"을 꼭 받아 두세요.
+        </p>
+      )}
 
       {error && <p className="rounded bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
@@ -676,10 +730,51 @@ function PlacementDashboard({ grade, onChangeGrade }) {
           </select>
         )}
 
-        {selectedStudents.length > 0 && (
-          <span className="ml-auto text-sm text-slate-500">선택된 학생 {selectedStudents.length}명</span>
-        )}
+        <div className="ml-auto flex items-center gap-3">
+          {selectedStudents.length > 0 && (
+            <span className="text-sm text-slate-500">선택된 학생 {selectedStudents.length}명</span>
+          )}
+          <label className="flex items-center gap-1.5 rounded border border-slate-200 px-2 py-1 focus-within:border-indigo-300">
+            <Search size={14} className="text-slate-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && searchHits[0] && jumpTo(searchHits[0])}
+              disabled={!hasData}
+              placeholder="학생 이름 검색"
+              className="w-28 text-sm outline-none disabled:bg-transparent"
+            />
+            {search && (
+              <button onClick={() => setSearch("")} className="text-slate-400 hover:text-slate-700" title="검색 지우기">
+                <X size={13} />
+              </button>
+            )}
+          </label>
+        </div>
       </div>
+
+      {search.trim() && hasData && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded bg-yellow-50 px-3 py-2 text-sm text-slate-700">
+          {searchHits.length === 0 ? (
+            <span className="text-slate-500">"{search}" 학생이 없습니다.</span>
+          ) : (
+            <>
+              <span className="mr-1 text-slate-500">{searchHits.length}명:</span>
+              {searchHits.slice(0, 20).map((h) => (
+                <button
+                  key={`${h.cls}-${h.index}`}
+                  onClick={() => jumpTo(h)}
+                  className="rounded bg-white px-2 py-0.5 text-xs shadow-sm ring-1 ring-yellow-300 hover:bg-yellow-100"
+                >
+                  {h.cls.split("-")[1]}반 {h.student.번호}번 {h.student.성명}
+                  {h.student.이전학적반 && <span className="text-slate-400"> (이전 {h.student.이전학적반}반)</span>}
+                </button>
+              ))}
+              {searchHits.length > 20 && <span className="text-xs text-slate-400">… 외 {searchHits.length - 20}명</span>}
+            </>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 rounded bg-white p-3 shadow-sm">
         <button
@@ -788,6 +883,7 @@ function PlacementDashboard({ grade, onChangeGrade }) {
             selectedStudents={selectedStudents}
             changedStudents={board.changedStudents}
             movedStudents={board.movedStudents}
+            search={search}
             onSelect={handleSelect}
             onMemoChange={handleMemoChange}
             onSwap={handleSwap}

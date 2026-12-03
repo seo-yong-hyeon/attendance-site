@@ -18,6 +18,24 @@ export function teamKey(grade) {
 export function viewOptsKey(grade) {
   return `placement_viewopts_${grade}`;
 }
+export const SCHOOL_KEY = "placement_school";
+
+export function loadSchoolName() {
+  try {
+    return localStorage.getItem(SCHOOL_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveSchoolName(name) {
+  try {
+    localStorage.setItem(SCHOOL_KEY, name);
+  } catch {
+    /* noop */
+  }
+}
+
 export function excelKey(grade) {
   return `placement_excel_${grade}`;
 }
@@ -275,6 +293,25 @@ export function attachUniqueIdsToClassData(classData, maps, { overwrite = false 
   return next;
 }
 
+/* ── 학생 구분 ───────────────────────────────────── */
+
+// 바꾼·옮긴 학생 표시에 쓰는 열쇠. 이름만 쓰면 동명이인이 함께 표시되므로
+// 생년월일과 이전 학적(학년 반 번호 또는 "전입")을 붙인다. 반이 바뀌어도 그대로다.
+export function studentKey(s) {
+  return `${s.성명}|${s.생년월일 || ""}|${s.이전학적 || ""}`;
+}
+
+// 예전 데이터는 "반-이름" 열쇠로 저장돼 있어서 둘 다 확인한다.
+export function isMarked(set, cls, s) {
+  return set.has(studentKey(s)) || set.has(`${cls}-${s.성명}`);
+}
+
+// 이름 검색: 공백을 무시하고 부분 일치
+export function matchesSearch(s, query) {
+  const q = String(query || "").replace(/\s+/g, "");
+  return q !== "" && String(s.성명 || "").replace(/\s+/g, "").includes(q);
+}
+
 /* ── 반 안의 번호 ─────────────────────────────────── */
 
 // 같은 반에 번호가 겹치는 곳. [{ cls, 번호, names }]
@@ -359,8 +396,9 @@ export function saveBoardToStorage(grade, board) {
         movedStudents: Array.from(board.movedStudents),
       })
     );
+    return true;
   } catch {
-    /* 저장 공간이 없으면 그냥 넘어간다 */
+    return false; // 저장 공간이 꽉 찼거나 막힘 → 화면에서 알린다
   }
 }
 
@@ -421,8 +459,9 @@ export function loadSeparationGroups(grade) {
 export function saveSeparationGroups(grade, groups) {
   try {
     localStorage.setItem(redFlagKey(grade), JSON.stringify(groups));
+    return true;
   } catch {
-    /* noop */
+    return false;
   }
 }
 export function loadSeparationTeams(grade) {
@@ -435,8 +474,9 @@ export function loadSeparationTeams(grade) {
 export function saveSeparationTeams(grade, teams) {
   try {
     localStorage.setItem(teamKey(grade), JSON.stringify(teams));
+    return true;
   } catch {
-    /* noop */
+    return false;
   }
 }
 

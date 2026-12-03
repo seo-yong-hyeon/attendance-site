@@ -2,7 +2,9 @@ import * as XLSX from "xlsx";
 import { loadJsPdf, loadKoreanFont } from "./loadExternalScript";
 import { getSortedValidClasses } from "./placementModel";
 
-const SCHOOL = "세연중학교";
+// 학교 이름은 반편성 화면에서 정한 값을 받는다. 비어 있으면 제목과 파일 이름에서 뺀다.
+const label = (school) => (school ? `${school} ` : "");
+const filePrefix = (school) => (school ? `${school}_` : "");
 
 function getFileTimestamp() {
   const d = new Date();
@@ -131,7 +133,7 @@ function drawInnerVerticalLines(doc, colCount) {
 }
 
 // PDF(확인용) — 통계 + 변경 이력 + 반별 전체(점수 포함)
-export async function exportConfirmationPdf({ grade, classData, history }) {
+export async function exportConfirmationPdf({ grade, classData, history, schoolName = "" }) {
   const sortedClasses = getSortedValidClasses(classData);
   if (sortedClasses.length === 0) {
     alert("다운로드할 데이터가 없습니다.");
@@ -157,7 +159,7 @@ export async function exportConfirmationPdf({ grade, classData, history }) {
   const centerX = pageWidth / 2;
 
   doc.setFontSize(14);
-  doc.text(`${SCHOOL} ${grade} [반편성] 반편성내역`, centerX, 15, { align: "center" });
+  doc.text(`${label(schoolName)}${grade} [반편성] 반편성내역`, centerX, 15, { align: "center" });
   doc.setFontSize(10);
   doc.text(`(${now})`, centerX, 22, { align: "center" });
 
@@ -256,7 +258,7 @@ export async function exportConfirmationPdf({ grade, classData, history }) {
     let classY = 15;
     doc.setFontSize(12);
     const nextGradeNum = parseInt(grade.replace(/[^0-9]/g, ""), 10) + 1;
-    doc.text(`${SCHOOL} ${year}학년도 ${nextGradeNum}학년 ${classNum}반`, 14, classY);
+    doc.text(`${label(schoolName)}${year}학년도 ${nextGradeNum}학년 ${classNum}반`, 14, classY);
     classY += 7;
 
     const tableData = students.map((s) => [
@@ -290,11 +292,11 @@ export async function exportConfirmationPdf({ grade, classData, history }) {
     });
   });
 
-  doc.save(`${SCHOOL}_${grade}_반편성결과_확인용_${getFileTimestamp()}.pdf`);
+  doc.save(`${filePrefix(schoolName)}${grade}_반편성결과_확인용_${getFileTimestamp()}.pdf`);
 }
 
 // PDF(공지용) — 통계/이력/점수 없음, 이름 마스킹
-export async function exportPublicPdf({ grade, classData }) {
+export async function exportPublicPdf({ grade, classData, schoolName = "" }) {
   const sortedClasses = getSortedValidClasses(classData);
   if (sortedClasses.length === 0) {
     alert("다운로드할 데이터가 없습니다.");
@@ -322,7 +324,7 @@ export async function exportPublicPdf({ grade, classData }) {
     let classY = 15;
     doc.setFontSize(12);
     const nextGradeNum = parseInt(grade.replace(/[^0-9]/g, ""), 10) + 1;
-    doc.text(`${SCHOOL} ${year}학년도 ${nextGradeNum}학년 ${classNum}반`, 14, classY);
+    doc.text(`${label(schoolName)}${year}학년도 ${nextGradeNum}학년 ${classNum}반`, 14, classY);
     classY += 7;
 
     const tableData = students.map((s) => [
@@ -355,11 +357,11 @@ export async function exportPublicPdf({ grade, classData }) {
     });
   });
 
-  doc.save(`${SCHOOL}_${grade}_반편성결과_공지용_${getFileTimestamp()}.pdf`);
+  doc.save(`${filePrefix(schoolName)}${grade}_반편성결과_공지용_${getFileTimestamp()}.pdf`);
 }
 
 // 엑셀(나이스용) 내보내기
-export function exportNeisExcel({ grade, classData }) {
+export function exportNeisExcel({ grade, classData, schoolName = "" }) {
   const sortedClasses = getSortedValidClasses(classData);
   if (sortedClasses.length === 0) {
     alert("다운로드할 데이터가 없습니다.");
@@ -387,7 +389,7 @@ export function exportNeisExcel({ grade, classData }) {
 
   const ws = XLSX.utils.json_to_sheet(allData);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, `${SCHOOL}_${grade}`.slice(0, 31));
+  XLSX.utils.book_append_sheet(wb, ws, `${filePrefix(schoolName)}${grade}`.slice(0, 31));
 
   ws["!cols"] = [
     { wch: 10 },
@@ -410,18 +412,18 @@ export function exportNeisExcel({ grade, classData }) {
     }
   }
 
-  XLSX.writeFile(wb, `${SCHOOL}_${grade}_반편성결과.xlsx`);
+  XLSX.writeFile(wb, `${filePrefix(schoolName)}${grade}_반편성결과.xlsx`);
 }
 
 // 백업(JSON 다운로드)
-export function backupToJson({ grade, board, separationGroups, separationTeams }) {
+export function backupToJson({ grade, board, separationGroups, separationTeams, schoolName = "" }) {
   if (Object.keys(board.classData).length === 0) {
     alert("백업할 데이터가 없습니다.");
     return;
   }
 
   const dataToSave = {
-    schoolName: SCHOOL,
+    schoolName,
     grade,
     savedAt: new Date().toISOString(),
     classData: board.classData,
@@ -439,7 +441,7 @@ export function backupToJson({ grade, board, separationGroups, separationTeams }
 
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${SCHOOL}_${grade}_백업_${timestamp}.json`;
+  a.download = `${filePrefix(schoolName)}${grade}_백업_${timestamp}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

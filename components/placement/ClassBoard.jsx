@@ -1,6 +1,6 @@
 "use client";
 
-import { getSortedValidClasses, parseClassKey } from "./placementModel";
+import { getSortedValidClasses, isMarked, matchesSearch, parseClassKey } from "./placementModel";
 
 const PREV_CLASS_TINTS = [
   "bg-red-50",
@@ -242,6 +242,7 @@ function ClassCard({
   selectedStudents,
   changedStudents,
   movedStudents,
+  search,
   onSelect,
   onMemoChange,
   onSwap,
@@ -279,20 +280,22 @@ function ClassCard({
           </thead>
           <tbody className="divide-y divide-slate-100">
             {students.map((student, index) => {
-              const key = `${cls}-${student.성명}`;
               const selected = isSelected(selectedStudents, cls, index);
+              // 이름이 아니라 이름+생년월일+이전학적으로 구분해서, 동명이인이 함께 표시되지 않게 한다
               const rowTint = selected
                 ? "bg-yellow-100"
-                : changedStudents.has(key)
+                : isMarked(changedStudents, cls, student)
                 ? "bg-amber-50"
-                : movedStudents.has(key)
+                : isMarked(movedStudents, cls, student)
                 ? "bg-emerald-50"
                 : "";
+              const found = matchesSearch(student, search);
               return (
                 <tr
                   key={index}
+                  id={`pl-${cls}-${index}`}
                   style={rowStyle}
-                  className={`cursor-pointer ${rowTint} hover:bg-slate-50`}
+                  className={`cursor-pointer ${rowTint} hover:bg-slate-50 ${found ? "outline outline-2 -outline-offset-2 outline-yellow-400" : ""}`}
                   onClick={() => onSelect(cls, index)}
                 >
                   <td className="px-2 py-1">{student.번호}</td>
@@ -366,6 +369,7 @@ export default function ClassBoard({
   selectedStudents,
   changedStudents,
   movedStudents,
+  search = "",
   onSelect,
   onMemoChange,
   onSwap,
@@ -391,6 +395,7 @@ export default function ClassBoard({
           selectedStudents={selectedStudents}
           changedStudents={changedStudents}
           movedStudents={movedStudents}
+          search={search}
           onSelect={onSelect}
           onMemoChange={onMemoChange}
           onSwap={onSwap}
