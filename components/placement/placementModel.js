@@ -18,6 +18,9 @@ export function teamKey(grade) {
 export function viewOptsKey(grade) {
   return `placement_viewopts_${grade}`;
 }
+export function excelKey(grade) {
+  return `placement_excel_${grade}`;
+}
 
 /* ── 반 키 유틸 ───────────────────────────────────── */
 
@@ -186,8 +189,42 @@ export function buildExcelPrevMap(excelRoster) {
   return { excelPrevKeyToUniqueId, excelNameBirthToUniqueId, excelNameToUniqueId };
 }
 
+// 학번 매칭에 필요한 칸만 남긴 엑셀 원장. 새로고침 뒤에도 매칭할 수 있도록 브라우저에 저장한다.
+const EXCEL_FIELDS = ["학번", "이전학년", "이전반", "이전번호", "성명", "생년월일"];
+
+export function slimExcelRoster(rows) {
+  return (rows || []).map((row) => Object.fromEntries(EXCEL_FIELDS.map((f) => [f, row[f] ?? ""])));
+}
+
+export function loadExcelRoster(grade) {
+  try {
+    const saved = localStorage.getItem(excelKey(grade));
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveExcelRoster(grade, rows) {
+  try {
+    if (rows) localStorage.setItem(excelKey(grade), JSON.stringify(rows));
+    else localStorage.removeItem(excelKey(grade));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 학번(고유학번)이 연결되지 않은 학생 수. 나이스용 엑셀에서 학번 칸이 비게 된다.
+export function countMissingUniqueIds(classData) {
+  let n = 0;
+  getValidClasses(classData).forEach((cls) => (classData[cls] || []).forEach((s) => !s.고유학번 && n++));
+  return n;
+}
+
 // classData를 직접 변형하지 않고, 학번이 채워진 새 classData를 반환한다.
-export function attachUniqueIdsToClassData(classData, maps) {
+// overwrite: 새 엑셀을 올렸을 때 이미 붙은 학번도 새 엑셀 기준으로 다시 맞춘다.
+export function attachUniqueIdsToClassData(classData, maps, { overwrite = false } = {}) {
   const { excelPrevKeyToUniqueId, excelNameBirthToUniqueId, excelNameToUniqueId } = maps;
   const next = {};
 
@@ -197,8 +234,9 @@ export function attachUniqueIdsToClassData(classData, maps) {
       return;
     }
 
-    next[cls] = (classData[cls] || []).map((student) => {
-      if (student.고유학번) return student;
+    next[cls] = (classData[cls] || []).map((original) => {
+      if (original.고유학번 && !overwrite) return original;
+      const { 고유학번: _old, ...student } = original;
 
       let uniqueId = null;
 
@@ -234,6 +272,39 @@ export function attachUniqueIdsToClassData(classData, maps) {
     });
   });
 
+  return next;
+}
+
+/* ── 반 안의 번호 ─────────────────────────────────── */
+
+// 같은 반에 번호가 겹치는 곳. [{ cls, 번호, names }]
+export function findDuplicateNumbers(classData) {
+  const dups = [];
+  getValidClasses(classData).forEach((cls) => {
+    const byNo = {};
+    (classData[cls] || []).forEach((s) => (byNo[s.번호] ??= []).push(s.성명));
+    Object.entries(byNo).forEach(([no, names]) => names.length > 1 && dups.push({ cls, 번호: no, names }));
+  });
+  return dups;
+}
+
+// 다른 반으로 옮겨 온 학생에게 줄 번호: 그 반의 가장 큰 번호 다음
+export function nextNumber(students) {
+  const max = (students || []).reduce((m, s) => Math.max(m, Number(s.번호) || 0), 0);
+  return String(max + 1);
+}
+
+// 반마다 이름 가나다순으로 정렬하고 번호를 1번부터 다시 매긴다.
+export function sortClassDataByName(classData) {
+  const next = {};
+  Object.keys(classData).forEach((cls) => {
+    if (cls === "history" || cls === "undefined") {
+      next[cls] = classData[cls];
+      return;
+    }
+    const sorted = [...classData[cls]].sort((a, b) => a.성명.localeCompare(b.성명, "ko"));
+    next[cls] = sorted.map((s, i) => ({ ...s, 번호: String(i + 1) }));
+  });
   return next;
 }
 

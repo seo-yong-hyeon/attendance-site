@@ -77,9 +77,31 @@ export default function UploadPanel({
   onExcelFile,
   onPdfFile,
   onOpenSampleModal,
+  reuploading = false,
+  onBack = null,
 }) {
   return (
     <div className="rounded bg-white p-4 shadow-sm">
+      {reuploading && !busy && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded bg-indigo-50 px-4 py-3">
+          <div className="text-sm leading-relaxed text-indigo-900">
+            <p className="font-semibold">새 파일 다시 올리기</p>
+            <p className="text-xs text-indigo-800">
+              엑셀만 올리면 학번만 다시 맞추고, 지금 반 배치는 그대로 둡니다.
+              <br />
+              PDF를 올리면 반 배치가 새 PDF 내용으로 바뀝니다 (올리기 전에 한 번 더 묻습니다).
+            </p>
+          </div>
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="rounded bg-white px-3 py-1.5 text-sm font-medium text-indigo-700 shadow-sm ring-1 ring-indigo-200 hover:bg-indigo-100"
+            >
+              작업 화면으로 돌아가기
+            </button>
+          )}
+        </div>
+      )}
       {busy ? (
         <div className="flex flex-col items-center gap-3 py-14 text-slate-500">
           <Loader2 size={28} className="animate-spin" />

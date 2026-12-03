@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Download,
   FileDown,
+  FileUp,
   GraduationCap,
   Megaphone,
   Redo2,
@@ -30,18 +31,25 @@ import {
   buildExcelPrevMap,
   calculateClassViolations,
   cloneBoardState,
+  countMissingUniqueIds,
+  findDuplicateNumbers,
   getValidClasses,
   getViolationDetails,
   loadBoardFromStorage,
+  loadExcelRoster,
   loadRecentGrades,
   loadSeparationGroups,
   loadSeparationTeams,
   loadViewOptions,
+  nextNumber,
   saveBoardToStorage,
+  saveExcelRoster,
   saveRecentGrade,
   saveSeparationGroups,
   saveSeparationTeams,
   saveViewOptions,
+  slimExcelRoster,
+  sortClassDataByName,
 } from "./placementModel";
 
 const SESSION_KEY = "placement_session_grade";
@@ -61,7 +69,9 @@ export default function PlacementApp() {
 
 function GradeGate({ onEnter }) {
   const [value, setValue] = useState("");
-  const recentGrades = useMemo(() => loadRecentGrades(), []);
+  // 브라우저 저장소는 화면이 뜬 뒤에 읽는다 (서버에서 그린 화면과 달라지면 hydration 오류)
+  const [recentGrades, setRecentGrades] = useState([]);
+  useEffect(() => setRecentGrades(loadRecentGrades()), []);
 
   function submit(e) {
     e.preventDefault();
@@ -122,6 +132,8 @@ function PlacementDashboard({ grade, onChangeGrade }) {
   const [separationModalOpen, setSeparationModalOpen] = useState(false);
   const [tooltip, setTooltip] = useState(null);
   const [sampleModalOpen, setSampleModalOpen] = useState(false);
+  // 작업 화면에서 "파일 다시 올리기"를 눌렀을 때 업로드 화면을 다시 보여 준다
+  const [reuploading, setReuploading] = useState(false);
 
   const matchingMapsRef = useRef(null);
   const undoStackRef = useRef([]);
@@ -134,8 +146,12 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     const loaded = loadBoardFromStorage(grade);
     setBoard(loaded);
     const hasData = getValidClasses(loaded.classData).length > 0;
+    // 엑셀 원장(매칭에 필요한 칸만)도 저장해 두므로, 새로고침 뒤에 PDF 만 다시 올려도 학번이 붙는다
+    const roster = loadExcelRoster(grade);
+    matchingMapsRef.current = roster ? buildExcelPrevMap(roster) : null;
     setPdfLoaded(hasData);
-    setExcelLoaded(hasData); // 원본과 동일: 엑셀 원장 자체는 저장하지 않으므로 재접속 시 매칭 상태만 유지
+    setExcelLoaded(hasData || !!roster);
+    setReuploading(false);
     setViewOptionsState(loadViewOptions(grade));
     setSeparationGroups(loadSeparationGroups(grade));
     setSeparationTeams(loadSeparationTeams(grade));
@@ -167,11 +183,15 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     setError("");
     setBusy("엑셀 파일을 분석 중입니다...");
     try {
-      const rows = await parseExcelFile(file);
+      const rows = slimExcelRoster(await parseExcelFile(file));
       const maps = buildExcelPrevMap(rows);
       matchingMapsRef.current = maps;
+      if (!saveExcelRoster(grade, rows)) {
+        setError("브라우저 저장 공간이 부족해 엑셀 매칭 정보를 저장하지 못했습니다. 새로고침하면 엑셀을 다시 올려야 합니다.");
+      }
 
-      const nextClassData = attachUniqueIdsToClassData(board.classData, maps);
+      // 새 엑셀 기준으로 학번을 다시 맞춘다 (예전 엑셀로 붙은 학번도 바뀜)
+      const nextClassData = attachUniqueIdsToClassData(board.classData, maps, { overwrite: true });
       const nextBoard = { ...board, classData: nextClassData };
       persist(nextBoard);
 
@@ -186,7 +206,18 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     }
   }
 
-  async function handlePdfFile(file) {
+  // 새 PDF 는 지금 작업 화면(바꾸기·이동·메모)을 통째로 바꾼다. 작업한 게 있으면 먼저 묻는다.
+  function confirmReplaceBoard() {
+    if (getValidClasses(board.classData).length === 0) return true;
+    return confirm(
+      `지금 반편성 화면이 새 PDF 내용으로 바뀝니다.\n` +
+        `바꾸기·이동 ${board.history.length}건과 메모가 사라지고 되돌릴 수 없습니다.\n` +
+        `필요하면 먼저 "백업"을 받아 두세요.\n\n계속할까요?`
+    );
+  }
+
+  async function handlePdfFile(file, { confirmed = false } = {}) {
+    if (!confirmed && !confirmReplaceBoard()) return;
     setError("");
     setBusy("PDF 파일을 분석 중입니다...");
     try {
@@ -207,6 +238,7 @@ function PlacementDashboard({ grade, onChangeGrade }) {
 
       setPdfLoaded(true);
       setPdfUploadedAt(new Date());
+      setReuploading(false);
       checkUploadsReady(excelLoaded, true);
     } catch (e) {
       console.error(e);
@@ -218,6 +250,8 @@ function PlacementDashboard({ grade, onChangeGrade }) {
 
   async function handleApplySample() {
     setSampleModalOpen(false);
+    // 샘플은 엑셀부터 적용하므로, 지금 작업을 지울지 미리 묻는다
+    if (!confirmReplaceBoard()) return;
     setError("");
     setBusy("샘플 파일(엑셀 + PDF)을 불러오는 중입니다...");
     try {
@@ -237,7 +271,7 @@ function PlacementDashboard({ grade, onChangeGrade }) {
       setBusy(null);
       // 엑셀을 먼저 처리해야 매칭 맵이 준비된 상태에서 PDF 파싱 시 학번이 바로 붙는다.
       await handleExcelFile(excelFile);
-      await handlePdfFile(pdfFile);
+      await handlePdfFile(pdfFile, { confirmed: true });
     } catch (e) {
       console.error(e);
       setError(e.message || "샘플 파일 적용 중 오류가 발생했습니다.");
@@ -326,8 +360,10 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     const firstArr = [...classData[first.cls]];
     const secondArr = first.cls === second.cls ? firstArr : [...classData[second.cls]];
     const temp = firstArr[first.index];
-    firstArr[first.index] = secondArr[second.index];
-    secondArr[second.index] = temp;
+    const other = secondArr[second.index];
+    // 자리를 바꿀 때 번호는 자리에 남긴다. 학생이 원래 번호를 들고 가면 그 반에 같은 번호가 두 명 생긴다.
+    firstArr[first.index] = { ...other, 번호: temp.번호 };
+    secondArr[second.index] = { ...temp, 번호: other.번호 };
     classData[first.cls] = firstArr;
     classData[second.cls] = secondArr;
 
@@ -381,6 +417,8 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     classData[targetClass] = [...classData[targetClass]];
     moving.forEach((student) => {
       const { fromClass, ...clean } = student;
+      // 옮겨 간 반의 마지막 번호 다음을 준다 (원래 번호를 그대로 쓰면 겹칠 수 있음)
+      clean.번호 = nextNumber(classData[targetClass]);
       classData[targetClass].push(clean);
       movedStudents.add(`${targetClass}-${clean.성명}`);
       const [, fromClassNum] = fromClass.split("-");
@@ -402,34 +440,80 @@ function PlacementDashboard({ grade, onChangeGrade }) {
     setSelectedStudents([]);
   }
 
+  // 반마다 이름순으로 정렬하고 번호를 1번부터 다시 매긴다. 되돌리기·변경 이력에 남는다.
+  function sortBoard() {
+    pushUndoSnapshot();
+    const next = {
+      ...board,
+      classData: sortClassDataByName(board.classData),
+      history: [...board.history, "(정렬) 반마다 이름순으로 번호를 1번부터 다시 매김"],
+    };
+    persist(next);
+    setSelectedStudents([]);
+    return next;
+  }
+
   function handleSort() {
-    if (!confirm("학생 이름을 기준으로 오름차순 정렬하시겠습니까?\n번호도 다시 1번부터 재부여됩니다.")) return;
-    const classData = {};
-    Object.keys(board.classData).forEach((cls) => {
-      const sorted = [...board.classData[cls]].sort((a, b) => a.성명.localeCompare(b.성명, "ko"));
-      classData[cls] = sorted.map((s, i) => ({ ...s, 번호: String(i + 1) }));
-    });
-    persist({ ...board, classData });
+    if (!confirm("학생 이름을 기준으로 오름차순 정렬하시겠습니까?\n번호도 다시 1번부터 재부여됩니다.\n(되돌리기로 취소할 수 있습니다)")) return;
+    sortBoard();
     alert("이름 기준 오름차순 정렬이 완료되었습니다.");
+  }
+
+  // 내보내기 전에 확인: 같은 반에 번호가 겹치면 이름순 재정렬을 권하고, 나이스용은 학번 빠진 학생도 알린다.
+  // 내보낼 classData 를 돌려주고, 취소하면 null.
+  function prepareExport({ needIds = false } = {}) {
+    let classData = board.classData;
+    const dups = findDuplicateNumbers(classData);
+    if (dups.length > 0) {
+      const lines = dups
+        .slice(0, 8)
+        .map((d) => `· ${d.cls.split("-")[1]}반 ${d.번호}번: ${d.names.join(", ")}`)
+        .join("\n");
+      const more = dups.length > 8 ? `\n… 외 ${dups.length - 8}곳` : "";
+      const ok = confirm(
+        `같은 반에 번호가 겹치는 학생이 있습니다.\n${lines}${more}\n\n` +
+          `[확인] 반마다 이름순으로 번호를 다시 매긴 뒤 내보냅니다 (되돌리기 가능)\n[취소] 내보내지 않습니다`
+      );
+      if (!ok) return null;
+      classData = sortBoard().classData;
+    }
+    if (needIds) {
+      const missing = countMissingUniqueIds(classData);
+      if (
+        missing > 0 &&
+        !confirm(
+          `학번이 연결되지 않은 학생이 ${missing}명 있습니다.\n이대로 내보내면 나이스용 엑셀의 학번 칸이 비어 있습니다.\n` +
+            `"파일 다시 올리기"에서 엑셀을 올리면 학번이 연결됩니다.\n\n그래도 내보낼까요?`
+        )
+      )
+        return null;
+    }
+    return classData;
   }
 
   function handleReset() {
     if (!confirm("현재 학년 데이터를 초기화하시겠습니까?\n되돌릴 수 없습니다.")) return;
     persist(EMPTY_BOARD);
     matchingMapsRef.current = null;
+    saveExcelRoster(grade, null);
     undoStackRef.current = [];
     setUndoAvailable(false);
     setSelectedStudents([]);
     setExcelLoaded(false);
     setPdfLoaded(false);
+    setExcelUploadedAt(null);
+    setPdfUploadedAt(null);
+    setReuploading(false);
     uploadsNotifiedRef.current = false;
     alert("데이터가 초기화되었습니다.");
   }
 
   async function handleExportConfirmationPdf() {
+    const classData = prepareExport();
+    if (!classData) return;
     setBusy("PDF(확인용)를 만드는 중입니다...");
     try {
-      await exportConfirmationPdf({ grade, classData: board.classData, history: board.history });
+      await exportConfirmationPdf({ grade, classData, history: board.history });
     } catch (e) {
       console.error(e);
       alert("PDF 생성 중 오류가 발생했습니다.");
@@ -439,9 +523,11 @@ function PlacementDashboard({ grade, onChangeGrade }) {
   }
 
   async function handleExportPublicPdf() {
+    const classData = prepareExport();
+    if (!classData) return;
     setBusy("PDF(공지용)를 만드는 중입니다...");
     try {
-      await exportPublicPdf({ grade, classData: board.classData });
+      await exportPublicPdf({ grade, classData });
     } catch (e) {
       console.error(e);
       alert("PDF 생성 중 오류가 발생했습니다.");
@@ -451,7 +537,8 @@ function PlacementDashboard({ grade, onChangeGrade }) {
   }
 
   function handleExportExcel() {
-    exportNeisExcel({ grade, classData: board.classData });
+    const classData = prepareExport({ needIds: true });
+    if (classData) exportNeisExcel({ grade, classData });
   }
 
   function handleBackup() {
@@ -510,7 +597,8 @@ function PlacementDashboard({ grade, onChangeGrade }) {
   const hasData = validClasses.length > 0;
   const canSwap = selectedStudents.length === 2;
   const canMove = selectedStudents.length > 0;
-  const showDashboard = excelLoaded && pdfLoaded;
+  const showDashboard = excelLoaded && pdfLoaded && !reuploading;
+  const missingIds = hasData ? countMissingUniqueIds(board.classData) : 0;
 
   return (
     <div className="space-y-3">
@@ -595,6 +683,14 @@ function PlacementDashboard({ grade, onChangeGrade }) {
 
       <div className="flex flex-wrap items-center gap-2 rounded bg-white p-3 shadow-sm">
         <button
+          onClick={() => setReuploading(true)}
+          disabled={!hasData || reuploading || !!busy}
+          className="flex items-center gap-1.5 rounded border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-40"
+        >
+          <FileUp size={14} /> 파일 다시 올리기
+        </button>
+        <span className="mx-1 h-4 w-px bg-slate-200" />
+        <button
           onClick={handleExportConfirmationPdf}
           disabled={!hasData || busy}
           className="flex items-center gap-1.5 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white disabled:bg-slate-200 disabled:text-slate-400"
@@ -650,6 +746,16 @@ function PlacementDashboard({ grade, onChangeGrade }) {
         </button>
       </div>
 
+      {showDashboard && missingIds > 0 && (
+        <p className="flex flex-wrap items-center gap-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <AlertTriangle size={15} />
+          학번이 연결되지 않은 학생이 {missingIds}명 있습니다. 나이스용 엑셀에서 학번 칸이 비게 됩니다.
+          <button onClick={() => setReuploading(true)} className="font-medium underline">
+            엑셀 다시 올리기
+          </button>
+        </p>
+      )}
+
       {!showDashboard ? (
         <UploadPanel
           excelLoaded={excelLoaded}
@@ -660,6 +766,8 @@ function PlacementDashboard({ grade, onChangeGrade }) {
           onExcelFile={handleExcelFile}
           onPdfFile={handlePdfFile}
           onOpenSampleModal={() => setSampleModalOpen(true)}
+          reuploading={reuploading}
+          onBack={reuploading ? () => setReuploading(false) : null}
         />
       ) : (
         <>
