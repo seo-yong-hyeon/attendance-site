@@ -138,7 +138,20 @@ export default function NotesApp() {
 
   if (error)
     return <div className="rounded-3xl bg-white p-8 text-center text-sm text-red-600 shadow-sm">{error}</div>;
-  if (notes === null) return <div className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>;
+  // 메모를 불러오는 동안 메모 화면과 같은 크기의 빈 틀 (내용이 들어와도 화면이 출렁이지 않게)
+  if (notes === null)
+    return (
+      <div className="overflow-hidden rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)] sm:flex" aria-busy="true">
+        <div className="animate-pulse space-y-2 border-b border-slate-100 p-3 sm:w-56 sm:border-b-0 sm:border-r">
+          <div className="h-9 rounded-xl bg-slate-100" />
+          <div className="h-9 w-4/5 rounded-xl bg-slate-100" />
+        </div>
+        <div className="flex-1 animate-pulse p-4 sm:p-5">
+          <div className="mb-3 h-9 w-1/3 rounded-lg bg-slate-100" />
+          <div className="h-[60vh] rounded-2xl bg-slate-50" />
+        </div>
+      </div>
+    );
 
   // 고른 메모가 없거나 지워졌으면 첫 메모를 보여 줍니다.
   const note = notes.find((n) => n.id === selectedId) || notes[0];

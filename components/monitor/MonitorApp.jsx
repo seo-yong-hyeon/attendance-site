@@ -82,7 +82,9 @@ export default function MonitorApp() {
     updateRooms(next, next[0]?.id || null);
   }
 
-  if (rooms === null) return null;
+  // 브라우저에 저장된 교실 목록을 읽기 전: 같은 자리를 잡아 둔다
+  if (rooms === null)
+    return <div className="h-40 animate-pulse rounded-3xl bg-white/70 shadow-[0_4px_20px_rgba(15,23,42,0.08)]" aria-busy="true" />;
   const room = rooms.find((r) => r.id === activeId);
 
   return (

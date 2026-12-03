@@ -22,13 +22,32 @@ export default function AuthGate({ children }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  if (session === undefined)
-    return (
-      <div className="py-16 text-center text-sm text-slate-500">불러오는 중…</div>
-    );
+  // 로그인 상태를 확인하는 동안 로그인 카드와 같은 크기의 빈 틀을 보여 준다 (아래 내용이 밀리지 않게)
+  if (session === undefined) return <CardSkeleton />;
 
   if (!session) return <LoginScreen />;
   return children;
+}
+
+// 로그인 카드 모양의 빈 틀 (탭 + 입력칸 두 개 + 버튼 + 안내 글)
+export function CardSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-sm" aria-busy="true" aria-label="불러오는 중">
+      <div className="overflow-hidden rounded-3xl bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)]">
+        <div className="flex h-[56px] bg-indigo-50/60" />
+        <div className="animate-pulse p-6 pt-7">
+          <div className="mb-2.5 h-[50px] rounded-xl bg-slate-100" />
+          <div className="mb-2.5 h-[50px] rounded-xl bg-slate-100" />
+          <div className="mt-1 h-[48px] rounded-xl bg-slate-100" />
+          <div className="mt-4 space-y-2">
+            <div className="h-3 rounded bg-slate-100" />
+            <div className="h-3 w-4/5 rounded bg-slate-100" />
+            <div className="h-3 w-3/5 rounded bg-slate-100" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function LoginScreen() {

@@ -61,13 +61,15 @@ const SESSION_KEY = "placement_session_grade";
 const EMPTY_BOARD = { classData: {}, history: [], changedStudents: new Set(), movedStudents: new Set() };
 
 export default function PlacementApp() {
-  const [grade, setGrade] = useState(null);
+  // undefined: 아직 확인 전 · null: 학년 선택 화면 · 문자열: 그 학년 작업 화면
+  const [grade, setGrade] = useState(undefined);
 
   useEffect(() => {
-    const saved = sessionStorage.getItem(SESSION_KEY);
-    if (saved) setGrade(saved);
+    setGrade(sessionStorage.getItem(SESSION_KEY) || null);
   }, []);
 
+  // 지난번 학년을 확인하는 동안 학년 선택 화면이 잠깐 보였다 사라지지 않도록 빈 틀만 둔다
+  if (grade === undefined) return <div className="mx-auto h-56 max-w-sm animate-pulse rounded-3xl bg-white/70" aria-busy="true" />;
   if (!grade) return <GradeGate onEnter={setGrade} />;
   return <PlacementDashboard grade={grade} onChangeGrade={() => setGrade(null)} />;
 }

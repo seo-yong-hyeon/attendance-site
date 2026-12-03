@@ -4,27 +4,18 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, School, UtensilsCrossed, CalendarClock, X } from "lucide-react";
 
 // 로그인 화면 아래에 보이는 "오늘의 급식 · 시간표". 자료는 NEIS(교육청)에서 /api/neis 를 거쳐 가져옵니다.
+// 기본 학교의 오늘 자료(initial)는 서버가 미리 가져와 넘겨주므로, 처음 열 때는 기다리지 않고 바로 보입니다.
 // 고른 학교·학년·반은 이 브라우저에 기억합니다.
+import { schoolYear, todayKST, ymd } from "../../lib/schoolDefaults";
 
 const PREF_KEY = "comedu.schoolinfo";
-const DEFAULT_SCHOOL = { office: "K10", code: "7852025", name: "세연중학교", level: "중학교", region: "강원특별자치도" };
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
-// 한국 시간 기준 날짜 (YYYY-MM-DD)
-function todayKST() {
-  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-}
 function shiftDate(iso, days) {
   const d = new Date(iso + "T12:00:00");
   d.setDate(d.getDate() + days);
   return d.toLocaleDateString("sv-SE");
 }
-const ymd = (iso) => iso.replaceAll("-", "");
-// 학년도는 3월에 시작합니다 (1·2월은 지난 학년도)
-const schoolYear = (iso) => {
-  const [y, m] = iso.split("-").map(Number);
-  return m < 3 ? y - 1 : y;
-};
 function dateLabel(iso) {
   const d = new Date(iso + "T12:00:00");
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
@@ -37,25 +28,33 @@ async function api(params) {
   return json;
 }
 
-export default function SchoolInfo() {
-  const [school, setSchool] = useState(null);
-  const [grade, setGrade] = useState("1");
-  const [cls, setCls] = useState("1");
-  const [date, setDate] = useState(null);
+export default function SchoolInfo({ initial }) {
+  // 처음에는 서버가 그린 것과 똑같이 기본 학교로 그리고, 화면이 뜬 뒤 저장된 학교·학년·반으로 바꾼다
+  const [school, setSchool] = useState(initial.school);
+  const [grade, setGrade] = useState(initial.grade);
+  const [cls, setCls] = useState(initial.cls);
+  const [date, setDate] = useState(initial.date);
   const [picking, setPicking] = useState(false);
 
-  // 저장해 둔 학교·학년·반 (브라우저 저장소는 화면이 뜬 뒤에 읽는다)
   useEffect(() => {
-    setDate(todayKST());
+    const today = todayKST();
+    if (today !== initial.date) setDate(today); // 서버가 만든 화면이 어제 것이면 오늘로
     try {
       const p = JSON.parse(localStorage.getItem(PREF_KEY) || "{}");
-      setSchool(p.school || DEFAULT_SCHOOL);
+      if (p.school) setSchool(p.school);
       if (p.grade) setGrade(p.grade);
       if (p.cls) setCls(p.cls);
-    } catch {
-      setSchool(DEFAULT_SCHOOL);
-    }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 지금 보는 조건이 서버가 미리 가져온 조건과 같으면 그 자료를 바로 쓴다
+  const sameSchool = school.office === initial.school.office && school.code === initial.school.code;
+  const seed = {
+    meals: sameSchool && date === initial.date ? initial.meals : null,
+    classes: sameSchool && schoolYear(date) === schoolYear(initial.date) && grade === initial.grade ? initial.classes : null,
+    timetable: sameSchool && date === initial.date && grade === initial.grade && cls === initial.cls ? initial.timetable : null,
+  };
 
   function save(next) {
     try {
@@ -63,7 +62,6 @@ export default function SchoolInfo() {
     } catch {}
   }
 
-  if (!school || !date) return null;
   const today = todayKST();
 
   return (
@@ -93,12 +91,13 @@ export default function SchoolInfo() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <MealCard school={school} date={date} />
+        <MealCard school={school} date={date} seed={seed.meals} />
         <TimetableCard
           school={school}
           date={date}
           grade={grade}
           cls={cls}
+          seed={seed}
           onGrade={(g) => {
             setGrade(g);
             save({ grade: g });
@@ -129,10 +128,11 @@ export default function SchoolInfo() {
 
 /* ── 급식 ─────────────────────────────────────────── */
 
-function MealCard({ school, date }) {
-  const [state, setState] = useState({ loading: true });
+function MealCard({ school, date, seed }) {
+  const [state, setState] = useState(seed ? { meals: seed } : { loading: true });
 
   useEffect(() => {
+    if (seed) return setState({ meals: seed });
     let alive = true;
     setState({ loading: true });
     api({ kind: "meal", office: school.office, school: school.code, date: ymd(date) })
@@ -146,7 +146,7 @@ function MealCard({ school, date }) {
   return (
     <Card icon={UtensilsCrossed} title="급식" tint="text-orange-500">
       {state.loading ? (
-        <Muted>불러오는 중…</Muted>
+        <LinesSkeleton rows={6} />
       ) : state.error ? (
         <Muted>{state.error}</Muted>
       ) : state.meals.length === 0 ? (
@@ -172,14 +172,15 @@ function MealCard({ school, date }) {
 
 /* ── 시간표 ───────────────────────────────────────── */
 
-function TimetableCard({ school, date, grade, cls, onGrade, onClass }) {
+function TimetableCard({ school, date, grade, cls, seed, onGrade, onClass }) {
   const year = schoolYear(date);
   const grades = school.level === "초등학교" ? ["1", "2", "3", "4", "5", "6"] : ["1", "2", "3"];
-  const [classes, setClasses] = useState([]);
-  const [state, setState] = useState({ loading: true });
+  const [classes, setClasses] = useState(seed.classes || []);
+  const [state, setState] = useState(seed.timetable ? seed.timetable : { loading: true });
 
   // 학년이 바뀌면 그 학년의 반 목록
   useEffect(() => {
+    if (seed.classes) return setClasses(seed.classes);
     let alive = true;
     api({ kind: "classes", office: school.office, school: school.code, year, grade })
       .then((r) => {
@@ -195,6 +196,7 @@ function TimetableCard({ school, date, grade, cls, onGrade, onClass }) {
   }, [school.office, school.code, year, grade]);
 
   useEffect(() => {
+    if (seed.timetable) return setState(seed.timetable);
     let alive = true;
     setState({ loading: true });
     api({ kind: "timetable", office: school.office, school: school.code, level: school.level, year, grade, class: cls, date: ymd(date) })
@@ -232,7 +234,7 @@ function TimetableCard({ school, date, grade, cls, onGrade, onClass }) {
       }
     >
       {state.loading ? (
-        <Muted>불러오는 중…</Muted>
+        <LinesSkeleton rows={6} />
       ) : state.error ? (
         <Muted>{state.error}</Muted>
       ) : state.periods.length === 0 ? (
@@ -317,9 +319,10 @@ function SchoolPicker({ onPick, onClose }) {
 
 /* ── 작은 부품 ─────────────────────────────────────── */
 
+// 카드는 내용이 오기 전후로 높이가 크게 바뀌지 않도록 최소 높이를 둔다
 function Card({ icon: Icon, title, tint, right, children }) {
   return (
-    <div className="rounded-3xl bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.08)]">
+    <div className="min-h-[300px] rounded-3xl bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.08)]">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 font-bold text-slate-800">
           <Icon size={17} className={tint} /> {title}
@@ -327,6 +330,16 @@ function Card({ icon: Icon, title, tint, right, children }) {
         {right}
       </div>
       {children}
+    </div>
+  );
+}
+
+function LinesSkeleton({ rows }) {
+  return (
+    <div className="animate-pulse space-y-3 py-1" aria-label="불러오는 중">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="h-4 rounded bg-slate-100" style={{ width: `${55 + ((i * 37) % 40)}%` }} />
+      ))}
     </div>
   );
 }

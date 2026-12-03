@@ -1,3 +1,4 @@
+import "./pretendard.css";
 import "./globals.css";
 import SiteHeader from "../components/SiteHeader";
 import { NAVER_SITE_VERIFICATION, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "../lib/site";
@@ -40,10 +41,6 @@ export default function RootLayout({ children }) {
   return (
     <html lang="ko">
       <head>
-        <link
-          rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/pretendard/1.3.9/variable/pretendardvariable-dynamic-subset.min.css"
-        />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
       </head>
       <body className="bg-white text-slate-900 antialiased">
