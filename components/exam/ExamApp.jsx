@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, LogOut, Send } from "lucide-react";
+import { CheckCircle2, LogOut, Play, Send } from "lucide-react";
 import { amIStaff } from "../../lib/db";
 import { studentApi, LANGUAGES } from "../../lib/exams";
 import CodeArea from "./CodeArea";
+import RunnerSheet, { SHEET_HEIGHT } from "./RunnerSheet";
 
 // 학생: 입장 코드 + 학번 + 이름으로 들어와 문제를 풀고 제출합니다. 로그인은 없습니다.
 // 입장표(token)와 쓰던 답은 이 브라우저에 저장해서, 새로고침해도 이어서 풉니다.
@@ -130,6 +131,8 @@ function ExamSheet({ token, onLeave }) {
   const [submitted, setSubmitted] = useState(null); // { answers, at, count }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const runner = useRef(null);
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const onLeaveRef = useRef(onLeave);
@@ -200,6 +203,11 @@ function ExamSheet({ token, onLeave }) {
     }
   }
 
+  // 실행은 학생 브라우저 안에서만 합니다 (제출과 상관없음).
+  function runCode(q, i) {
+    runner.current?.run(`${i + 1}번`, q.language, answersRef.current[q.id] ?? "");
+  }
+
   function leave() {
     const msg = changed
       ? "고친 답을 아직 제출하지 않았습니다. 그래도 나갈까요? 나가면 이 컴퓨터에 남은 답도 지워집니다."
@@ -219,7 +227,7 @@ function ExamSheet({ token, onLeave }) {
   const changed = questions.some((q) => (answers[q.id] ?? "") !== (submitted?.answers?.[q.id] ?? q.starter_code));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" style={sheetOpen ? { paddingBottom: SHEET_HEIGHT } : undefined}>
       <div className={`${card} p-5 sm:p-6`}>
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -244,14 +252,31 @@ function ExamSheet({ token, onLeave }) {
           <div className="mb-3 flex items-center gap-2">
             <span className="text-lg font-bold text-violet-700">{i + 1}번</span>
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">{LANGUAGES[q.language]}</span>
+            <button
+              onClick={() => runCode(q, i)}
+              className="ml-auto flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-300"
+              title="Ctrl+Enter"
+            >
+              <Play size={14} /> 실행해 보기
+            </button>
           </div>
           <p className="mb-4 whitespace-pre-wrap text-[16px] leading-relaxed text-slate-800">{q.prompt}</p>
-          <CodeArea value={answers[q.id] ?? ""} onChange={(v) => edit(q.id, v)} language={q.language} readOnly={closed} rows={12} maxLength={50000} placeholder="여기에 코드를 쓰세요" />
+          <CodeArea
+            value={answers[q.id] ?? ""}
+            onChange={(v) => edit(q.id, v)}
+            onRun={() => runCode(q, i)}
+            language={q.language}
+            readOnly={closed}
+            rows={12}
+            maxLength={50000}
+            placeholder="여기에 코드를 쓰세요 (Ctrl+Enter 로 실행해 볼 수 있습니다)"
+          />
         </div>
       ))}
 
       {questions.length > 0 && (
-        <div className={`${card} sticky bottom-4 flex flex-wrap items-center gap-3 p-4`}>
+        // 결과 창이 열려 있으면 화면을 가리지 않도록 제출 칸을 따라다니지 않게 둡니다.
+        <div className={`${card} ${sheetOpen ? "" : "sticky bottom-4"} flex flex-wrap items-center gap-3 p-4`}>
           <div className="min-w-0 flex-1 text-sm">
             {submitted ? (
               <p className="flex items-center gap-1.5 text-emerald-700">
@@ -271,6 +296,8 @@ function ExamSheet({ token, onLeave }) {
           </button>
         </div>
       )}
+
+      <RunnerSheet ref={runner} onOpenChange={setSheetOpen} />
     </div>
   );
 }

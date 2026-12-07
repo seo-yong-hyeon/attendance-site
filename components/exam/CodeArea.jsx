@@ -2,7 +2,8 @@
 
 // 코드 쓰는 칸. Tab 은 공백 4칸, Enter 는 윗줄 들여쓰기를 이어 갑니다
 // (Python 은 ':' 로, C 는 '{' 로 끝나면 한 칸 더). Ctrl+Z 되돌리기가 되도록 insertText 로 넣습니다.
-export default function CodeArea({ value, onChange, language = "python", readOnly, className = "", ...rest }) {
+// onRun 을 주면 Ctrl+Enter 로 실행합니다.
+export default function CodeArea({ value, onChange, language = "python", readOnly, onRun, className = "", ...rest }) {
   function insert(t, text) {
     // execCommand 가 되는 브라우저에서는 되돌리기 기록이 남습니다.
     if (document.execCommand?.("insertText", false, text)) return;
@@ -12,7 +13,13 @@ export default function CodeArea({ value, onChange, language = "python", readOnl
   }
 
   function onKeyDown(e) {
-    if (readOnly || e.nativeEvent.isComposing) return;
+    if (e.nativeEvent.isComposing) return;
+    if (onRun && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      onRun();
+      return;
+    }
+    if (readOnly) return;
     const t = e.currentTarget;
     if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
