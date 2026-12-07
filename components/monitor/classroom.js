@@ -59,8 +59,10 @@ export class Classroom {
     const state = this.channel.presenceState();
     this.online = new Set(Object.keys(state));
     for (const id of this.online) {
-      const m = state[id]?.[0] || {};
-      this.meta.set(id, { ips: m.ips || [], v: m.v || "" });
+      // 컴퓨터 이름이 같은 PC 가 여러 대면 한 이름 아래 여러 개로 들어옵니다. 화면에서 알려 주려고 모두 셉니다.
+      const all = state[id] || [];
+      const m = all[0] || {};
+      this.meta.set(id, { ips: m.ips || [], v: m.v || "", count: all.length, allIps: all.flatMap((x) => x.ips || []) });
       if (m.locked !== undefined) this.locked.set(id, !!m.locked);
       const p = this.peers.get(id);
       if (!p || p.state === "끊김") this.call(id);
@@ -190,6 +192,9 @@ export class Classroom {
         locked: !!this.locked.get(id),
         ips: this.meta.get(id)?.ips || [],
         version: this.meta.get(id)?.v || "",
+        // 같은 컴퓨터 이름으로 켜져 있는 PC 수 (1 이 정상)
+        count: this.online.has(id) ? this.meta.get(id)?.count || 1 : 0,
+        allIps: this.meta.get(id)?.allIps || [],
       };
     });
     this.onChange({ server: this.server, pcs: list });

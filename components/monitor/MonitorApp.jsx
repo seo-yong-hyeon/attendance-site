@@ -157,7 +157,8 @@ function RoomView({ room, onDelete }) {
   const label = (id) => labels[id] || id;
   const pcs = [...snap.pcs].sort((a, b) => label(a.id).localeCompare(label(b.id), "ko", { numeric: true }));
   const connected = pcs.filter((p) => p.state === "연결됨").length;
-  const on = pcs.filter((p) => p.state !== "꺼짐").length;
+  const on = pcs.reduce((n, p) => n + p.count, 0);
+  const dupes = pcs.filter((p) => p.count > 1);
   const focused = pcs.find((p) => p.id === focusId);
 
   function rename(id) {
@@ -210,6 +211,20 @@ function RoomView({ room, onDelete }) {
         </div>
       </div>
 
+      {dupes.length > 0 && (
+        <div className="rounded-3xl bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900 ring-1 ring-amber-200">
+          <b>컴퓨터 이름이 같은 PC 가 있습니다.</b> 이름이 같으면 한 칸으로 겹쳐서 한 대만 보입니다.
+          학생 PC 마다 윈도우 컴퓨터 이름(설정 → 시스템 → 정보 → 이 PC 이름 바꾸기)을 다르게 바꾼 뒤 다시 켜 주세요.
+          <ul className="mt-1 list-disc pl-5">
+            {dupes.map((p) => (
+              <li key={p.id}>
+                {p.id}: {p.count}대 {p.allIps.length > 0 && <span className="text-amber-700">({p.allIps.join(", ")})</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {pcs.length === 0 ? (
         <p className="mt-12 text-center text-sm text-slate-600">
           켜져 있는 학생 PC 가 없습니다. 학생 PC 에 ClassMonitor 를 설치하고 연결 코드를 넣어 주세요.
@@ -252,6 +267,7 @@ function Tile({ pc, label, onOpen }) {
       <div className="flex items-center gap-2 px-3 py-2">
         <StateDot state={pc.state} />
         <span className="truncate text-sm font-medium text-slate-800">{label}</span>
+        {pc.count > 1 && <span className="shrink-0 rounded bg-amber-100 px-1.5 text-xs font-semibold text-amber-800" title="컴퓨터 이름이 같은 PC 가 겹쳐 있습니다">{pc.count}대 겹침</span>}
         {label !== pc.id && <span className="truncate text-xs text-slate-400">{pc.id}</span>}
         {pc.ips.length > 0 && <span className="ml-auto truncate text-xs text-slate-400" title={pc.ips.join(", ")}>{pc.ips.join(", ")}</span>}
       </div>
