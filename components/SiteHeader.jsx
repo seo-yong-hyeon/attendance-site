@@ -10,6 +10,7 @@ export const SITE_TABS = [
   { href: "/placement", label: "반편성" },
   { href: "/monitor", label: "화면 모니터" },
   { href: "/notes", label: "공유 메모" },
+  { href: "/exam", label: "수행평가" },
   { href: "/games", label: "게임" },
 ];
 

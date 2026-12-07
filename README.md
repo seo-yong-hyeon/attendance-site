@@ -81,6 +81,29 @@ lib/db.js                      listNotes / createNote / updateNote / deleteNote 
                                listNoteFiles / uploadNoteFile / deleteNoteFile / noteFileUrl
 ```
 
+## 수행평가
+
+`/exam` 탭(학생)과 `/exam/manage`(선생님). 코드 작성(Python·C) 문제를 내고 학생 제출을 받습니다.
+
+- 선생님: 로그인한 뒤 `/exam/manage` 에서 수행평가를 만들고 문제(설명 + 처음 코드)를 씁니다. 쓰는 대로 자동 저장
+- **입장 코드**: "열기"를 누르면 6자리 코드가 생깁니다 (직접 정해도 됨). 학생은 로그인 없이 이 코드 + 학번 + 이름으로 들어옵니다
+- 코드를 바꾸면 **새로 들어오는 학생만** 막히고, 이미 들어온 학생은 계속 풀고 낼 수 있습니다. "모두 내보내기"를 누르면 들어온 학생도 처음으로 돌아갑니다
+- "마감하기"를 누르면 아무도 들어오거나 제출하지 못합니다. 다시 열 수 있습니다
+- 학생은 마감 전까지 다시 낼 수 있고 마지막 답이 남습니다. 쓰던 답은 그 브라우저에 저장돼 새로고침해도 남습니다
+- 제출 확인: 새 제출이 바로 나타나고, 점수·메모를 적고 엑셀로 받을 수 있습니다. 같은 학번으로 여러 번 들어오거나 이름을 다르게 넣으면 ⚠ 로 알려 줍니다 (로그인이 없어 남의 학번으로 낼 수는 있으므로 이것으로 확인)
+- 선생님은 자기가 만든 수행평가만 봅니다 (관리자는 전부)
+- 학생 쪽은 표를 직접 읽지 못하고 서버(`app/api/exam/*`)가 코드와 입장표를 확인한 뒤 대신 처리합니다
+- 처음 한 번 Supabase SQL Editor 에서 `supabase/migrations/009_exams.sql` 을 실행해야 합니다
+
+```
+components/exam/ExamApp.jsx      학생: 입장 → 풀기 → 제출
+components/exam/ExamManager.jsx  선생님: 수행평가·문제·입장 코드
+components/exam/Submissions.jsx  선생님: 제출 확인·점수·엑셀
+components/exam/CodeArea.jsx     코드 칸 (Tab 들여쓰기, Enter 자동 들여쓰기)
+lib/exams.js                     선생님 쪽 조회·저장, 학생 API 호출
+lib/examServer.js                학생 API 공통 처리 (서버 전용)
+```
+
 ## 반편성 PDF 글꼴
 
 `public/placement/nuclass_font.js` 는 Noto Sans KR 보통·굵게를 한글 완성형·영문·기호만 남겨 줄인 파일입니다 (22MB → 6.7MB).

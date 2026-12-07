@@ -10,6 +10,7 @@ const LINKS = {
   teacher: [
     { href: "/coding", emoji: "💻", label: "실습 코딩" },
     { href: "/notes", emoji: "📝", label: "공유 메모", note: "여기서 메모를 쓰고 파일을 올릴 수 있습니다" },
+    { href: "/exam/manage", emoji: "✍️", label: "수행평가", note: "문제를 만들고 학생 제출을 확인합니다" },
     { href: "/monitor", emoji: "🖥️", label: "화면 모니터" },
     { href: "/placement", emoji: "🗂️", label: "반편성" },
   ],
