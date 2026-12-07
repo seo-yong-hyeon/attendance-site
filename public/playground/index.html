@@ -1469,11 +1469,30 @@ function ensureLoaded() {
   else loadC();
 }
 
+// 웹페이지·카톡·한글(hwp) 등에서 복사한 코드에는 보통 공백 대신 줄바꿈 없는 공백(U+00A0)이나
+// 전각 공백, 폭 없는 공백이 섞여 있습니다. C 는 줄마다 경고가 쏟아지고 Python 은 아예 오류가 나므로
+// 실행하기 전에 보통 공백으로 바꿔 둡니다 (편집기 내용도 같이 바뀝니다).
+const ODD_SPACE = /[   -   　]/g;
+const ZERO_WIDTH = /[​-‍⁠﻿]/g;
+
+function cleanSpaces() {
+  const v = codeEl.value;
+  const fixed = v.replace(ODD_SPACE, " ").replace(ZERO_WIDTH, "");
+  if (fixed === v) return;
+  const caret = codeEl.selectionStart;
+  const lost = v.slice(0, caret).length - v.slice(0, caret).replace(ZERO_WIDTH, "").length;
+  codeEl.value = fixed;
+  codeEl.selectionStart = codeEl.selectionEnd = caret - lost;
+  codes[lang] = fixed;
+  renderGutter();
+}
+
 async function run() {
   const which = lang;
   const st = state[which];
   if (st.status !== "ready") return;
 
+  cleanSpaces();
   save("code." + which, codeEl.value);
   if (stdinModeEl.value === "text") save("stdin", stdinEl.value);
   clearOutput(which);
