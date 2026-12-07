@@ -1012,9 +1012,21 @@ async function loadC() {
 }
 
 // printf 다음에 scanf 가 와도 안내 문구가 먼저 보이도록 stdout 버퍼링을 끕니다.
+// system("pause") 처럼 Visual Studio 에서 쓰던 코드도 돌아가도록 system() 은 아무것도 안 하는 함수로 둡니다.
 const C_SETUP = `#include <stdio.h>
 __attribute__((constructor)) static void __codelab_setup(void) { setvbuf(stdout, 0, _IONBF, 0); }
+int system(const char *cmd) { (void)cmd; return 0; }
 `;
+
+// 교과서에 많은 void main() 은 WebAssembly 에서 끝날 때 "비정상 종료"로 잡혀서,
+// 결과는 맞게 나와도 오류가 함께 보였습니다. 학생의 void main 은 이름만 바꾸고, 그것을 부르는 int main 을
+// 맨 끝에 붙여 컴파일합니다 (return; 도 그대로 되고, 줄 번호도 그대로입니다).
+const VOID_MAIN = /\bvoid(\s+)main(\s*\(\s*(?:void\s*)?\))/g;
+function fixVoidMain(source) {
+  if (!VOID_MAIN.test(source)) return source;
+  VOID_MAIN.lastIndex = 0;
+  return source.replace(VOID_MAIN, "void$1__codelab_main$2") + "\nint main(void) { __codelab_main(); return 0; }\n";
+}
 
 function showDiagnostics(text) {
   for (const line of text.split(/(?<=\n)/)) {
@@ -1025,7 +1037,7 @@ function showDiagnostics(text) {
 }
 
 async function runC() {
-  const source = codeEl.value;
+  const source = fixVoidMain(codeEl.value);
   let diag = "";
   const dec = new TextDecoder();
   const collect = (bytes) => { if (bytes) diag += dec.decode(bytes, { stream: true }); };
