@@ -21,15 +21,21 @@ function Router() {
 
   useEffect(() => {
     (async () => {
+      // 로그인 정보는 브라우저에 저장된 것을 씁니다 (getUser 는 매번 서버에 다시 물어봐서 느림).
+      // 실제 자료는 DB 의 RLS 가 로그인한 본인 것만 돌려주므로 안전합니다.
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user;
       try {
-        const profile = await db.getMyProfile();
+        // 역할과 학생 정보를 차례로 묻지 않고 동시에 묻습니다.
+        const [profile, student] = await Promise.all([
+          db.getMyProfile(user?.id),
+          db.getMyStudent().catch(() => null),
+        ]);
         if (profile?.role === "master") return setWho({ kind: "master" });
         if (profile?.role === "teacher") return setWho({ kind: "teacher", profile, email: user?.email });
 
-        const student = await db.getMyStudent();
         if (student) return setWho({ kind: "student", student });
 
         // 역할이 없는 계정 (예전에 이메일로 만든 선생님 계정)

@@ -9,12 +9,13 @@ export const dynamic = "force-dynamic";
 //   GET ?session=1     → 위와 같고, 로그인 정보(Authorization)로 선생님인지 다시 보고 통행증 쿠키를 주거나 거둡니다
 //   POST { locked }    → 관리자만: 잠그기 / 풀기
 export async function GET(req) {
-  const locked = await readCodingLock();
   const fromSession = new URL(req.url).searchParams.has("session");
 
-  let staff;
-  if (fromSession) staff = await isStaff(req);
-  else staff = await checkPass(req.cookies.get(PASS_COOKIE)?.value);
+  // 잠금 상태와 선생님 확인은 서로 기다릴 필요가 없어서 동시에 물어봅니다 (차례로 하면 그만큼 느려짐).
+  const [locked, staff] = await Promise.all([
+    readCodingLock(),
+    fromSession ? isStaff(req) : checkPass(req.cookies.get(PASS_COOKIE)?.value),
+  ]);
 
   const res = Response.json(
     { locked, allowed: !locked || staff, message: locked ? LOCK_MESSAGE : "" },
@@ -69,10 +70,11 @@ async function isStaff(req) {
     if (!user) return false;
 
     const admin = adminClient();
-    const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    if (["master", "teacher"].includes(profile?.role)) return true;
-    const { data: cls } = await admin.from("classes").select("id").eq("teacher_id", user.id).limit(1);
-    return !!cls?.length;
+    const [{ data: profile }, { data: cls }] = await Promise.all([
+      admin.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+      admin.from("classes").select("id").eq("teacher_id", user.id).limit(1),
+    ]);
+    return ["master", "teacher"].includes(profile?.role) || !!cls?.length;
   } catch {
     return false;
   }

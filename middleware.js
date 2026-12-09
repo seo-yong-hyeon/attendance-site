@@ -6,14 +6,28 @@ import { LOCK_MESSAGE, PASS_COOKIE, checkPass, readCodingLock } from "./lib/codi
 //   - 선생님·관리자(통행증 쿠키가 있는 사람)는 그대로 씁니다
 //   - 수행평가 화면 아래 실행 결과 창(?runner)은 /exam 화면 안에서 불렀을 때만 열어 줍니다
 export async function middleware(req) {
-  if (!(await readCodingLock())) return NextResponse.next();
-  if (await checkPass(req.cookies.get(PASS_COOKIE)?.value)) return NextResponse.next();
+  // DB 에 묻지 않고 바로 알 수 있는 것(선생님 통행증, 수행평가 실행 창)을 먼저 봅니다.
   if (isExamRunner(req)) return NextResponse.next();
+  if (await checkPass(req.cookies.get(PASS_COOKIE)?.value)) return NextResponse.next();
+  if (!(await lockedNow())) return NextResponse.next();
 
   return new NextResponse(lockedPage(), {
     status: 403,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
+}
+
+// 잠금 상태를 10초 동안 기억해 두고 씁니다. 실습 코딩 화면을 열 때마다 DB 에 묻느라 기다리지 않게 하려는 것입니다.
+// 잠그고 나서 최대 10초 동안은 새로 여는 화면이 열릴 수 있지만, 코드를 실행할 때마다 서버(/api/coding-lock)에
+// 다시 묻기 때문에 실행은 바로 막힙니다.
+const LOCK_CACHE_MS = 10_000;
+let cached = { value: false, at: 0 };
+
+async function lockedNow() {
+  if (Date.now() - cached.at < LOCK_CACHE_MS) return cached.value;
+  const value = await readCodingLock();
+  cached = { value, at: Date.now() };
+  return value;
 }
 
 function isExamRunner(req) {

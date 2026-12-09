@@ -8,14 +8,23 @@ import { getCodingLock } from "../lib/db";
 // 수행평가 중 관리자가 잠가 두면 선생님·관리자가 아닌 사람에게는 잠금 안내만 보여 줍니다
 // (서버의 middleware.js 도 실습 코딩 파일을 내어 주지 않습니다).
 export default function CodingFrame() {
-  const [lock, setLock] = useState(null); // null: 확인 중, { allowed, message }
+  // null: 확인 중, { allowed, message }
+  // 확인이 끝나기를 기다리지 않고 실습 화면을 바로 불러옵니다. 잠겨 있으면 어차피 서버(middleware)가
+  // 실습 화면 대신 잠금 안내를 보내고, 확인이 끝나면 아래 LockedNotice 로 바뀝니다.
+  const [lock, setLock] = useState(null);
+  const [frameKey, setFrameKey] = useState(0);
 
   async function check() {
+    let next;
     try {
-      setLock(await getCodingLock());
+      next = await getCodingLock();
     } catch {
-      setLock({ allowed: true }); // 확인하지 못하면 화면은 열고, 서버가 막습니다
+      next = { allowed: true }; // 확인하지 못하면 화면은 열고, 서버가 막습니다
     }
+    // 잠긴 동안 선생님이면 이 확인으로 통행증 쿠키를 막 받았을 수 있습니다.
+    // 쿠키 없이 먼저 불러온 실습 화면은 잠금 안내였을 테니 한 번 다시 불러옵니다.
+    if (next.locked && next.allowed) setFrameKey((k) => k + 1);
+    setLock(next);
   }
 
   useEffect(() => {
@@ -28,16 +37,15 @@ export default function CodingFrame() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  if (!lock) return <div className="h-[760px] animate-pulse rounded-[20px] bg-white/60" />;
-  if (!lock.allowed) return <LockedNotice message={lock.message} onRetry={check} />;
+  if (lock && !lock.allowed) return <LockedNotice message={lock.message} onRetry={check} />;
   return (
     <>
-      {lock.locked && (
+      {lock?.locked && (
         <p className="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
           🔒 지금 학생들에게는 실습 코딩이 잠겨 있습니다. 선생님·관리자라서 쓸 수 있습니다.
         </p>
       )}
-      <Frame />
+      <Frame key={frameKey} />
     </>
   );
 }
