@@ -986,7 +986,7 @@ async function runPython() {
     await pyodide.runPythonAsync(codeEl.value);
   } catch (e) {
     if (stopRequested) out("info", "\n…중지되었습니다\n", "python");
-    else out("err", String(e), "python");
+    else out("err", RUNNER ? "\n" + ERROR_ONLY : String(e), "python");
   } finally {
     pyStdin = null;
   }
@@ -1038,6 +1038,9 @@ function fixVoidMain(source) {
   return source.replace(VOID_MAIN, "void$1__codelab_main$2") + "\nint main(void) { __codelab_main(); return 0; }\n";
 }
 
+// 수행평가 화면에서는 오류 내용·위치를 알려 주지 않고 이 한 줄만 보여 줍니다.
+const ERROR_ONLY = "오류가 있습니다.\n";
+
 function showDiagnostics(text) {
   for (const line of text.split(/(?<=\n)/)) {
     if (/\berror:|fatal error:/.test(line)) out("err", line, "c");
@@ -1060,6 +1063,10 @@ async function runC() {
     );
   } catch (e) {
     if (e && typeof e.code === "number") {
+      if (RUNNER) {
+        out("err", ERROR_ONLY, "c");
+        return;
+      }
       out("info", "컴파일 오류\n\n", "c");
       showDiagnostics(diag);
       markErrorLines(diag);
@@ -1067,7 +1074,8 @@ async function runC() {
     }
     throw e;
   }
-  if (diag.trim()) {
+  // 수행평가에서는 경고도 줄 위치를 알려 주므로 보여 주지 않습니다.
+  if (diag.trim() && !RUNNER) {
     out("info", "컴파일 경고\n\n", "c");
     showDiagnostics(diag);
     out("info", "\n", "c");
@@ -1234,7 +1242,7 @@ async function runWasi(wasmBytes, readLine) {
     if (e instanceof WasiExit) return e.code;
     if (e instanceof StopError) return null;
     if (e instanceof WebAssembly.RuntimeError || e instanceof RangeError) {
-      out("err", "\n실행 중 오류: " + explainTrap(e.message) + "\n", "c");
+      out("err", "\n" + (RUNNER ? ERROR_ONLY : "실행 중 오류: " + explainTrap(e.message) + "\n"), "c");
       return 139;
     }
     throw e;
@@ -1508,7 +1516,7 @@ async function run() {
     if (which === "python") await runPython();
     else await runC();
   } catch (e) {
-    out("err", "\n" + (e && e.message ? e.message : String(e)), which);
+    out("err", "\n" + (RUNNER ? ERROR_ONLY : e && e.message ? e.message : String(e)), which);
   } finally {
     if (inputWaiter) {
       inputWaiter = null;
