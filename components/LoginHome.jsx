@@ -6,6 +6,7 @@ import AccountHome from "./AccountHome";
 import MasterApp from "./MasterApp";
 import { supabase } from "../lib/supabaseClient";
 import * as db from "../lib/db";
+import { readCache, writeCache } from "../lib/cache";
 
 // 첫 화면의 로그인 부분: 로그인 전엔 로그인 카드, 로그인 뒤엔 역할에 따라 관리자 화면 / 내 정보 화면.
 export default function LoginHome() {
@@ -27,21 +28,30 @@ function Router() {
         data: { session },
       } = await supabase.auth.getSession();
       const user = session?.user;
+      // 지난번에 확인한 내 역할·정보가 있으면 먼저 보여 주고, 아래에서 새로 확인해 바꿉니다.
+      const key = `user:who:${user?.id}`;
+      const cached = user && readCache(key, { local: true });
+      if (cached) setWho(cached);
+      const done = (next) => {
+        setWho(next);
+        if (user) writeCache(key, next, { local: true });
+      };
       try {
         // 역할과 학생 정보를 차례로 묻지 않고 동시에 묻습니다.
         const [profile, student] = await Promise.all([
           db.getMyProfile(user?.id),
           db.getMyStudent().catch(() => null),
         ]);
-        if (profile?.role === "master") return setWho({ kind: "master" });
-        if (profile?.role === "teacher") return setWho({ kind: "teacher", profile, email: user?.email });
+        if (profile?.role === "master") return done({ kind: "master" });
+        if (profile?.role === "teacher") return done({ kind: "teacher", profile, email: user?.email });
 
-        if (student) return setWho({ kind: "student", student });
+        if (student) return done({ kind: "student", student });
 
         // 역할이 없는 계정 (예전에 이메일로 만든 선생님 계정)
-        setWho({ kind: "teacher", profile: null, email: user?.email });
+        done({ kind: "teacher", profile: null, email: user?.email });
       } catch {
-        setWho({ kind: "teacher", profile: null, email: user?.email });
+        // 확인하지 못했으면 지난번 정보를 그대로 둡니다
+        if (!cached) setWho({ kind: "teacher", profile: null, email: user?.email });
       }
     })();
   }, []);

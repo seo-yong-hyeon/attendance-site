@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { GraduationCap, User } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
+import { clearUserCache } from "../lib/cache";
 import {
   studentEmail,
   teacherEmail,
@@ -16,9 +17,10 @@ export default function AuthGate({ children }) {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) =>
-      setSession(s)
-    );
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === "SIGNED_OUT") clearUserCache(); // 같은 컴퓨터를 다음 사람이 써도 내 정보가 남지 않게
+      setSession(s);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 

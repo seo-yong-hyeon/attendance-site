@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Copy, Download, Paperclip, Plus, Trash2, Upload, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import * as db from "../../lib/db";
+import { readCache, writeCache } from "../../lib/cache";
 
 // 공유 메모: 선생님은 쓰고(자동 저장), 학생은 로그인 없이 보고 복사합니다.
 // 선생님이 고치면 학생 화면에도 바로 바뀝니다 (Supabase 실시간).
@@ -22,11 +23,26 @@ export default function NotesApp() {
   const timers = useRef({});
 
   useEffect(() => {
+    const pickFrom = (rows) => {
+      const fromUrl = new URLSearchParams(location.search).get("note");
+      setSelectedId((cur) => (rows.some((n) => n.id === cur) ? cur : rows.find((n) => n.id === fromUrl)?.id || rows[0]?.id || null));
+    };
+
+    // 지난번에 받은 메모를 먼저 보여 주고(누구나 보는 자료라 브라우저에 남겨 둠), 새로 받으면 바꿉니다.
+    const cachedNotes = readCache("notes", { local: true });
+    if (cachedNotes) {
+      setNotes(cachedNotes);
+      pickFrom(cachedNotes);
+    }
+    const cachedFiles = readCache("note_files", { local: true });
+    if (cachedFiles) setFiles(cachedFiles);
+
     db.listNotes()
       .then((rows) => {
-        setNotes(rows);
-        const fromUrl = new URLSearchParams(location.search).get("note");
-        setSelectedId(rows.find((n) => n.id === fromUrl)?.id || rows[0]?.id || null);
+        writeCache("notes", rows, { local: true });
+        // 새로 받는 사이에 고치기 시작한 메모는 내 화면의 내용을 그대로 둡니다.
+        setNotes((prev) => rows.map((r) => (dirty.current.has(r.id) && prev?.find((n) => n.id === r.id)) || r));
+        pickFrom(rows);
       })
       .catch((e) =>
         setError(
@@ -37,7 +53,10 @@ export default function NotesApp() {
       );
 
     db.listNoteFiles()
-      .then(setFiles)
+      .then((rows) => {
+        writeCache("note_files", rows, { local: true });
+        setFiles(rows);
+      })
       .catch(() => setFiles(null));
 
     const refreshStaff = () => db.amIStaff().then(setStaff);
@@ -56,6 +75,14 @@ export default function NotesApp() {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  // 고치거나 실시간으로 바뀐 내용도 기억해 두어, 다른 탭에 다녀와도 최신 내용이 바로 보이게 합니다.
+  useEffect(() => {
+    if (notes) writeCache("notes", notes, { local: true });
+  }, [notes]);
+  useEffect(() => {
+    if (files) writeCache("note_files", files, { local: true });
+  }, [files]);
 
   function onFileChange({ eventType, new: row, old }) {
     if (eventType === "DELETE") removeFile(old.id);

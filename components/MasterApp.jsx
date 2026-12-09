@@ -4,16 +4,20 @@ import { useEffect, useState } from "react";
 import { LogOut, UserPlus, ShieldCheck, KeyRound, Users, GraduationCap, Pencil, Trash2, Lock, LockOpen } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import * as db from "../lib/db";
+import { readCache, writeCache } from "../lib/cache";
 import PasswordChangeButton from "./PasswordChangeModal";
 
 // 마스터(관리자) 화면: 선생님·학생 계정을 만들고, 비밀번호를 잊은 계정을 되돌려 줍니다.
 export default function MasterApp() {
-  const [data, setData] = useState(null); // { teachers, classes, students }
+  // { teachers, classes, students }. 학생 명단이라 브라우저에 남기지 않고, 이 탭을 닫기 전까지만 기억합니다.
+  const [data, setData] = useState(() => readCache("user:accounts"));
   const [error, setError] = useState("");
 
   async function load() {
     try {
-      setData(await db.listAccounts());
+      const next = await db.listAccounts();
+      writeCache("user:accounts", next);
+      setData(next);
     } catch (e) {
       setError(e.message);
     }
@@ -63,7 +67,7 @@ export default function MasterApp() {
 // 수행평가 시간에 켜면 학생은 실습 코딩(/coding)을 쓸 수 없습니다. 선생님·관리자는 계속 쓸 수 있습니다.
 
 function CodingLock() {
-  const [locked, setLocked] = useState(null); // null: 불러오는 중
+  const [locked, setLocked] = useState(() => readCache("user:codingLock") ?? null); // null: 불러오는 중
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -72,6 +76,10 @@ function CodingLock() {
       .then((r) => setLocked(r.locked))
       .catch((e) => setError(e.message));
   }, []);
+
+  useEffect(() => {
+    if (locked !== null) writeCache("user:codingLock", locked);
+  }, [locked]);
 
   async function toggle() {
     const next = !locked;

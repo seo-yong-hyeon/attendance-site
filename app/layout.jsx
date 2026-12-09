@@ -41,6 +41,12 @@ export default function RootLayout({ children }) {
   return (
     <html lang="ko">
       <head>
+        {/* 자료를 가져올 Supabase 서버와 실습 코딩의 실행 환경(jsDelivr)에 미리 연결해 둡니다.
+            처음 자료를 부를 때 연결을 맺느라 기다리는 시간(0.3~0.7초)이 줄어듭니다. */}
+        {process.env.NEXT_PUBLIC_SUPABASE_URL && (
+          <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" />
+        )}
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
       </head>
       <body className="bg-white text-slate-900 antialiased">
