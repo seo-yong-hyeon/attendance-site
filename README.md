@@ -104,6 +104,27 @@ lib/exams.js                     선생님 쪽 조회·저장, 학생 API 호출
 lib/examServer.js                학생 API 공통 처리 (서버 전용)
 ```
 
+## 실습 코딩 잠금
+
+수행평가 시간에 일반 실습 코딩(`/coding`)을 막는 스위치입니다. 관리자로 로그인하면 첫 화면 "실습 코딩 잠금" 카드에서 켜고 끕니다.
+
+- 켜면 학생(로그인 안 한 사람 포함)은 실습 코딩을 쓸 수 없고 잠금 안내만 봅니다. 끄면 바로 다시 쓸 수 있습니다
+- 화면만 숨기는 게 아니라 서버(`middleware.js`)가 실습 코딩 파일(`/playground/index.html`)을 내어 주지 않으므로, 주소를 직접 쳐도 막힙니다
+- 이미 실습 코딩을 열어 둔 학생도 다음 "실행" 때 서버에 물어보고 막힙니다
+- 선생님·관리자는 잠긴 동안에도 씁니다 (로그인한 채로 `/coding` 에 들어오면 서버가 6시간짜리 통행증 쿠키를 줌)
+- 수행평가(`/exam`) 화면 아래의 실행 결과 창은 잠금과 상관없이 동작합니다
+- 잠금 상태는 DB 의 `site_settings` 표에 저장돼 새로고침·다른 기기에서도 유지됩니다
+- 처음 한 번 Supabase SQL Editor 에서 `supabase/migrations/010_coding_lock.sql` 을 실행해야 합니다 (실행 전에는 스위치를 켜면 안내 오류가 나고, 잠기지 않은 상태로 동작)
+- 바탕화면용 독립 프로그램(같은 `index.html` 을 PC 에 따로 둔 것)은 서버가 없어 막을 수 없습니다
+
+```
+middleware.js                   잠긴 동안 실습 코딩 파일을 막음
+app/api/coding-lock/route.js    잠금 상태 조회 / 켜고 끄기(관리자) / 선생님 통행증
+lib/codingLock.js               DB 읽기, 통행증 서명 (서버 전용)
+components/MasterApp.jsx        관리자 화면 스위치 (CodingLock)
+components/CodingFrame.jsx      학생에게 잠금 안내
+```
+
 ## 반편성 PDF 글꼴
 
 `public/placement/nuclass_font.js` 는 Noto Sans KR 보통·굵게를 한글 완성형·영문·기호만 남겨 줄인 파일입니다 (22MB → 6.7MB).

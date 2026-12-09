@@ -1,10 +1,63 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { getCodingLock } from "../lib/db";
 
 // 실습 코딩은 바탕화면용 독립 프로그램(public/playground/index.html)을 그대로 끼워 넣습니다.
 // 한 파일만 고치면 홈페이지와 독립 프로그램이 같이 바뀝니다.
+// 수행평가 중 관리자가 잠가 두면 선생님·관리자가 아닌 사람에게는 잠금 안내만 보여 줍니다
+// (서버의 middleware.js 도 실습 코딩 파일을 내어 주지 않습니다).
 export default function CodingFrame() {
+  const [lock, setLock] = useState(null); // null: 확인 중, { allowed, message }
+
+  async function check() {
+    try {
+      setLock(await getCodingLock());
+    } catch {
+      setLock({ allowed: true }); // 확인하지 못하면 화면은 열고, 서버가 막습니다
+    }
+  }
+
+  useEffect(() => {
+    check();
+    // 열어 둔 화면에서 실행하다가 잠긴 걸 알게 되면 안쪽 화면이 알려 줍니다.
+    const onMessage = (e) => {
+      if (e.origin === location.origin && e.data?.type === "coding-locked") check();
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  if (!lock) return <div className="h-[760px] animate-pulse rounded-[20px] bg-white/60" />;
+  if (!lock.allowed) return <LockedNotice message={lock.message} onRetry={check} />;
+  return (
+    <>
+      {lock.locked && (
+        <p className="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          🔒 지금 학생들에게는 실습 코딩이 잠겨 있습니다. 선생님·관리자라서 쓸 수 있습니다.
+        </p>
+      )}
+      <Frame />
+    </>
+  );
+}
+
+function LockedNotice({ message, onRetry }) {
+  return (
+    <div className="mx-auto max-w-md rounded-3xl bg-white px-6 py-10 text-center shadow-[0_4px_20px_rgba(15,23,42,0.08)]">
+      <div className="text-4xl" aria-hidden>
+        🔒
+      </div>
+      <h2 className="mt-3 text-xl font-bold text-slate-900">실습 코딩이 잠겨 있습니다</h2>
+      <p className="mt-2 text-sm leading-relaxed text-slate-600">{message}</p>
+      <button onClick={onRetry} className="mt-5 rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200">
+        다시 확인
+      </button>
+    </div>
+  );
+}
+
+function Frame() {
   const frameRef = useRef(null);
   const [height, setHeight] = useState(760);
 

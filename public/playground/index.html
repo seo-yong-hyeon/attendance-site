@@ -1499,6 +1499,7 @@ async function run() {
   const which = lang;
   const st = state[which];
   if (st.status !== "ready") return;
+  if (!RUNNER && !(await codingAllowed())) return;
 
   cleanSpaces();
   save("code." + which, codeEl.value);
@@ -1525,6 +1526,26 @@ async function run() {
     st.status = "ready";
     render();
     renderOutput();
+  }
+}
+
+// 수행평가 중에는 관리자가 실습 코딩을 잠글 수 있습니다 (홈페이지 관리자 화면).
+// 이미 이 화면을 열어 둔 학생도 다음 실행 때 서버에 물어보고 막힙니다.
+// 바탕화면용 독립 프로그램처럼 서버가 없으면 그냥 실행합니다.
+async function codingAllowed() {
+  if (!/^https?:$/.test(location.protocol)) return true;
+  try {
+    const res = await fetch("/api/coding-lock", { cache: "no-store" });
+    if (!res.ok) return true;
+    const j = await res.json();
+    if (j.allowed !== false) return true;
+    clearOutput();
+    out("err", "🔒 " + (j.message || "실습 코딩이 잠겨 있습니다.") + "\n");
+    // 홈페이지 안에 끼워져 있으면 바깥 화면도 잠금 안내로 바꿉니다.
+    if (window.parent !== window) window.parent.postMessage({ type: "coding-locked" }, location.origin);
+    return false;
+  } catch {
+    return true;
   }
 }
 

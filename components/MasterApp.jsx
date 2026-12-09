@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LogOut, UserPlus, ShieldCheck, KeyRound, Users, GraduationCap, Pencil, Trash2 } from "lucide-react";
+import { LogOut, UserPlus, ShieldCheck, KeyRound, Users, GraduationCap, Pencil, Trash2, Lock, LockOpen } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import * as db from "../lib/db";
 import PasswordChangeButton from "./PasswordChangeModal";
@@ -43,6 +43,8 @@ export default function MasterApp() {
         </div>
       </Card>
 
+      <CodingLock />
+
       {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
       {!data ? (
@@ -54,6 +56,66 @@ export default function MasterApp() {
         </>
       )}
     </div>
+  );
+}
+
+// ---------- 실습 코딩 잠금 ----------
+// 수행평가 시간에 켜면 학생은 실습 코딩(/coding)을 쓸 수 없습니다. 선생님·관리자는 계속 쓸 수 있습니다.
+
+function CodingLock() {
+  const [locked, setLocked] = useState(null); // null: 불러오는 중
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    db.getCodingLock()
+      .then((r) => setLocked(r.locked))
+      .catch((e) => setError(e.message));
+  }, []);
+
+  async function toggle() {
+    const next = !locked;
+    if (next && !confirm("실습 코딩을 잠글까요?\n학생은 실습 코딩 페이지를 열 수 없고, 열어 둔 화면에서도 실행이 막힙니다.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      setLocked((await db.setCodingLock(next)).locked);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+            {locked ? <Lock size={18} className="text-rose-500" /> : <LockOpen size={18} className="text-indigo-500" />}
+            실습 코딩 잠금
+          </h2>
+          <p className="mt-0.5 text-sm text-slate-500">
+            {locked === null
+              ? "불러오는 중…"
+              : locked
+              ? "잠겨 있음 · 학생은 실습 코딩을 쓸 수 없습니다 (선생님·관리자는 사용 가능)"
+              : "풀려 있음 · 누구나 실습 코딩을 쓸 수 있습니다"}
+          </p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={!!locked}
+          aria-label="실습 코딩 잠금"
+          disabled={locked === null || busy}
+          onClick={toggle}
+          className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${locked ? "bg-rose-500" : "bg-slate-300"}`}
+        >
+          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${locked ? "left-7" : "left-1"}`} />
+        </button>
+      </div>
+      {error && <p className="mt-3 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+    </Card>
   );
 }
 
