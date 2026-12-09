@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 // 설치 파일은 용량이 커서(약 80MB) 사이트 코드 대신 GitHub 릴리스에 올려 둡니다.
 // "latest" 주소라 새 버전을 같은 파일 이름으로 올리면 이 링크는 그대로 둬도 됩니다.
 const INSTALLER_URL =
-  "https://github.com/seo-yong-hyeon/attendance-site/releases/latest/download/ClassMonitor-Setup.exe";
+  "https://github.com/seo-yong-hyeon/comedu/releases/latest/download/ClassMonitor-Setup.exe";
 
 export default function InstallGuide() {
   return (
